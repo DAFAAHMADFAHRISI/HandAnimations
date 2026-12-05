@@ -40,7 +40,7 @@ const PALETTE = [
 export class ParticleSystemEngine {
   private particles: Particle[] = [];
   private shockwaves: ShockwaveRing[] = [];
-  private readonly maxParticles = 420;
+  private readonly maxParticles = 110;
 
   private pickColor(): string {
     return PALETTE[Math.floor(Math.random() * PALETTE.length)];
@@ -198,8 +198,6 @@ export class ParticleSystemEngine {
       ctx.save();
       ctx.globalAlpha = Math.max(0, sw.alpha);
       ctx.strokeStyle = sw.color;
-      ctx.shadowColor = sw.color;
-      ctx.shadowBlur = 24;
       ctx.lineWidth = sw.lineWidth;
       ctx.beginPath();
       ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
@@ -208,15 +206,11 @@ export class ParticleSystemEngine {
     }
 
     for (const p of this.particles) {
-      ctx.save();
       ctx.globalAlpha = Math.max(0, p.alpha);
       ctx.fillStyle = p.color;
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = 12;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
 
     ctx.restore();

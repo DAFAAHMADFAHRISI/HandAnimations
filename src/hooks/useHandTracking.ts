@@ -46,7 +46,7 @@ export function useHandTracking({
   const stabilityDetectorRef = useRef(
     new GestureStabilityDetector({
       holdDurationMs: 360,
-      cooldownMs: 5200,
+      cooldownMs: 4100,
       gracePeriodMs: 160,
     })
   );

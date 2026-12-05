@@ -17,15 +17,15 @@ export interface SpellTimelineState {
   flashAlpha: number;
 }
 
-// Total spell duration: 5.2 seconds (within 4–6 seconds requirement)
-export const SPELL_DURATION_MS = 5200;
+// Total spell duration: 4.0 seconds (snappy & lightweight)
+export const SPELL_DURATION_MS = 4000;
 
 export const PHASE_WINDOWS = {
-  phase1: { start: 0, end: 700 },       // Hand Detection & aura ignition
-  phase2: { start: 700, end: 2000 },    // Energy Charging & rotating magic circle
-  phase3: { start: 2000, end: 2700 },   // Magic Explosion, shockwave, flash, shake
-  phase4: { start: 2700, end: 4000 },   // Text Reveal: MAGANGHUB BATCH 3
-  phase5: { start: 4000, end: 5200 },   // Final Effect: floating text, slow particles, fade out
+  phase1: { start: 0, end: 450 },       // Hand Detection & aura ignition
+  phase2: { start: 450, end: 1200 },    // Energy Charging & rotating magic circle
+  phase3: { start: 1200, end: 1650 },   // Magic Explosion, shockwave, flash
+  phase4: { start: 1650, end: 3150 },   // Text Reveal
+  phase5: { start: 3150, end: 4000 },   // Final Effect & fade out
 } as const;
 
 export const MAGIC_COLORS = {

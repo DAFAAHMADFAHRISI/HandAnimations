@@ -34,7 +34,7 @@ const STATUS_META: Record<
   },
   magic_activated: {
     label: 'Magic Activated',
-    sub: 'MAGANGHUB BATCH 3 Unleashed!',
+    sub: 'Halo saya anak magangHub Batch 3 BPN/ATR kab sampang',
     colorClass:
       'border-purple-400/80 bg-purple-950/70 text-purple-100 shadow-[0_0_25px_rgba(168,85,247,0.45)]',
     icon: <Sparkles className="h-4 w-4 animate-spin text-purple-300" />,

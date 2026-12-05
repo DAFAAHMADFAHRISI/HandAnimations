@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import * as THREE from 'three';
 import type { LiveTrackingRefData } from '../../hooks/useHandTracking';
 import {
   MAGIC_COLORS,
@@ -31,14 +30,12 @@ function drawLightningBolt(
   x2: number,
   y2: number,
   color: string,
-  width = 2.5
+  width = 2.2
 ) {
-  const pts = generateLightningPoints(x1, y1, x2, y2, 9, 26);
+  const pts = generateLightningPoints(x1, y1, x2, y2, 7, 20);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.strokeStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 18;
   ctx.lineWidth = width;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -49,9 +46,7 @@ function drawLightningBolt(
   });
   ctx.stroke();
 
-  // Bright white inner core
   ctx.strokeStyle = '#ffffff';
-  ctx.shadowBlur = 6;
   ctx.lineWidth = Math.max(1, width * 0.45);
   ctx.stroke();
   ctx.restore();
@@ -66,7 +61,6 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
   onSpellComplete,
   onAudioCue,
 }) => {
-  const threeContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const particleEngineRef = useRef(new ParticleSystemEngine());
@@ -78,99 +72,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
   const callbacksRef = useRef({ onPhaseChange, onSpellComplete, onAudioCue });
   callbacksRef.current = { onPhaseChange, onSpellComplete, onAudioCue };
 
-  // Lightweight Three.js 3D arcane starfield backdrop
-  useEffect(() => {
-    const container = threeContainerRef.current;
-    if (!container) return;
-
-    let renderer: THREE.WebGLRenderer | null = null;
-    let rafId = 0;
-
-    try {
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(
-        60,
-        container.clientWidth / Math.max(1, container.clientHeight),
-        0.1,
-        1000
-      );
-      camera.position.z = 5;
-
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-      renderer.setSize(container.clientWidth, container.clientHeight);
-      container.appendChild(renderer.domElement);
-
-      const starCount = 260;
-      const positions = new Float32Array(starCount * 3);
-      const colors = new Float32Array(starCount * 3);
-      const colorCyan = new THREE.Color('#22d3ee');
-      const colorPurple = new THREE.Color('#a855f7');
-      const colorBlue = new THREE.Color('#3b82f6');
-
-      for (let i = 0; i < starCount; i++) {
-        positions[i * 3] = (Math.random() - 0.5) * 18;
-        positions[i * 3 + 1] = (Math.random() - 0.5) * 12;
-        positions[i * 3 + 2] = (Math.random() - 0.5) * 10;
-
-        const c = i % 3 === 0 ? colorCyan : i % 3 === 1 ? colorPurple : colorBlue;
-        colors[i * 3] = c.r;
-        colors[i * 3 + 1] = c.g;
-        colors[i * 3 + 2] = c.b;
-      }
-
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-      const material = new THREE.PointsMaterial({
-        size: 0.06,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.65,
-        blending: THREE.AdditiveBlending,
-      });
-
-      const points = new THREE.Points(geometry, material);
-      scene.add(points);
-
-      const handleResize = () => {
-        if (!container || !renderer) return;
-        const w = container.clientWidth;
-        const h = Math.max(1, container.clientHeight);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-      };
-
-      window.addEventListener('resize', handleResize);
-
-      const animate3D = () => {
-        const speedBoost = isSpellActiveRef.current ? 0.0045 : 0.0008;
-        points.rotation.z += speedBoost;
-        points.rotation.y += speedBoost * 0.6;
-        renderer?.render(scene, camera);
-        rafId = requestAnimationFrame(animate3D);
-      };
-      rafId = requestAnimationFrame(animate3D);
-
-      return () => {
-        cancelAnimationFrame(rafId);
-        window.removeEventListener('resize', handleResize);
-        geometry.dispose();
-        material.dispose();
-        renderer?.dispose();
-        if (renderer?.domElement && renderer.domElement.parentNode === container) {
-          container.removeChild(renderer.domElement);
-        }
-      };
-    } catch {
-      // Gracefully skip 3D backdrop if WebGL context cannot be created
-      return;
-    }
-  }, [isSpellActiveRef]);
-
-  // Main 60fps 2D Canvas animation loop
+  // Lightweight 60fps 2D Canvas animation loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -188,7 +90,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
     const resizeCanvas = () => {
       const parent = canvas.parentElement;
       if (!parent) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = parent.clientWidth;
       const h = parent.clientHeight;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
@@ -207,7 +109,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
       lastFrameTime = now;
       const timeSec = now / 1000;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const width = canvas.width / dpr;
       const height = canvas.height / dpr;
 
@@ -218,7 +120,6 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
       const tracking = liveDataRef.current;
       const engine = particleEngineRef.current;
 
-      // Evaluate spell timeline if active
       const startTime = spellStartTimeRef.current;
       const spell =
         startTime !== null
@@ -226,7 +127,6 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
           : evaluateSpellTimeline(-1);
 
       if (startTime !== null && !spell.active) {
-        // Spell just finished
         spellStartTimeRef.current = null;
         isSpellActiveRef.current = false;
         explosionTriggered = false;
@@ -251,18 +151,17 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
         callbacksRef.current.onPhaseChange?.(spell.phase);
       }
 
-      // Apply screen shake via direct DOM transform (no React re-render)
+      // Subtle screen shake only on explosion
       if (stageRef.current) {
-        if (spell.shakeIntensity > 0.2) {
-          const sx = (Math.random() - 0.5) * 2 * spell.shakeIntensity;
-          const sy = (Math.random() - 0.5) * 2 * spell.shakeIntensity;
+        if (spell.phase === 'phase3_explosion' && spell.shakeIntensity > 0.5) {
+          const sx = (Math.random() - 0.5) * spell.shakeIntensity;
+          const sy = (Math.random() - 0.5) * spell.shakeIntensity;
           stageRef.current.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
         } else {
           stageRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
         }
       }
 
-      // Determine spell origin in screen space (tracks hand if visible, otherwise last known palm)
       const activePalm = tracking.landmarks
         ? tracking.recognition.handInfo.palmCenter
         : spellOriginRef.current;
@@ -272,33 +171,31 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
       const originX = (1 - activePalm.x) * width;
       const originY = activePalm.y * height;
 
-      // Spawn subtle fingertip particles whenever a hand is detected
+      // Subtle fingertip sparks when 3-finger gesture is active
       if (tracking.landmarks && tracking.landmarks.length >= 21) {
         if (tracking.recognition.isThreeFingerGesture || spell.active) {
           const tips = [8, 12, 16];
           for (const tipIdx of tips) {
             const lm = tracking.landmarks[tipIdx];
-            if (Math.random() < 0.45) {
+            if (Math.random() < 0.25) {
               engine.spawnFingertipSparks((1 - lm.x) * width, lm.y * height, 1);
             }
           }
         }
       }
 
-      // Draw hand skeleton & energy outline
       const spellBoost = spell.active ? 1 : 0;
       drawHandLandmarksOverlay(ctx, width, height, tracking, timeSec, spellBoost);
 
-      // Phase-specific magic rendering
       if (spell.active) {
         if (spell.phase === 'phase1_detection') {
-          const r = 45 + spell.phaseProgress * 45;
+          const r = 40 + spell.phaseProgress * 40;
           drawMagicCircle(ctx, {
             x: originX,
             y: originY,
             radius: r,
             rotation: timeSec * 1.4,
-            alpha: 0.45 + spell.phaseProgress * 0.45,
+            alpha: 0.45 + spell.phaseProgress * 0.4,
           });
         } else if (spell.phase === 'phase2_charging') {
           if (!chargingAudioTriggered) {
@@ -307,50 +204,28 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
           }
 
           const eased = easeOutCubic(spell.phaseProgress);
-          const radius = 85 + eased * 95;
-
-          // Radial charging glow at palm
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          const glow = ctx.createRadialGradient(
-            originX,
-            originY,
-            4,
-            originX,
-            originY,
-            radius * 1.5
-          );
-          glow.addColorStop(0, 'rgba(248, 250, 252, 0.85)');
-          glow.addColorStop(0.25, 'rgba(34, 211, 238, 0.55)');
-          glow.addColorStop(0.65, 'rgba(168, 85, 247, 0.25)');
-          glow.addColorStop(1, 'rgba(3, 7, 18, 0)');
-          ctx.fillStyle = glow;
-          ctx.beginPath();
-          ctx.arc(originX, originY, radius * 1.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          const radius = 80 + eased * 75;
 
           drawMagicCircle(ctx, {
             x: originX,
             y: originY,
             radius,
-            rotation: timeSec * (2.2 + spell.phaseProgress * 3.5),
-            alpha: 0.92,
+            rotation: timeSec * (2.0 + spell.phaseProgress * 2.5),
+            alpha: 0.85,
           });
 
-          engine.spawnConvergingTrails(originX, originY, 5);
+          engine.spawnConvergingTrails(originX, originY, 2);
 
-          // Occasional electric arcs around charging orb
-          if (Math.random() < 0.38) {
+          if (Math.random() < 0.2) {
             const a = Math.random() * Math.PI * 2;
             drawLightningBolt(
               ctx,
               originX,
               originY,
-              originX + Math.cos(a) * radius * 1.25,
-              originY + Math.sin(a) * radius * 1.25,
+              originX + Math.cos(a) * radius * 1.15,
+              originY + Math.sin(a) * radius * 1.15,
               MAGIC_COLORS.electric,
-              2
+              1.8
             );
           }
         } else if (spell.phase === 'phase3_explosion') {
@@ -358,15 +233,26 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
             explosionTriggered = true;
             callbacksRef.current.onAudioCue?.('explosion');
             callbacksRef.current.onAudioCue?.('lightning');
-            engine.spawnExplosionBurst(originX, originY, 160);
-            engine.spawnShockwave(originX, originY, Math.max(width, height) * 0.75, MAGIC_COLORS.cyan, 12);
-            engine.spawnShockwave(originX, originY, Math.max(width, height) * 0.55, MAGIC_COLORS.purple, 8);
+            engine.spawnExplosionBurst(originX, originY, 48);
+            engine.spawnShockwave(
+              originX,
+              originY,
+              Math.max(width, height) * 0.65,
+              MAGIC_COLORS.cyan,
+              8
+            );
+            engine.spawnShockwave(
+              originX,
+              originY,
+              Math.max(width, height) * 0.45,
+              MAGIC_COLORS.purple,
+              6
+            );
           }
 
-          // Expanding radial lightning bolts
-          if (Math.random() < 0.75) {
+          if (Math.random() < 0.35) {
             const angle = Math.random() * Math.PI * 2;
-            const dist = 160 + Math.random() * 340;
+            const dist = 140 + Math.random() * 240;
             drawLightningBolt(
               ctx,
               originX,
@@ -374,7 +260,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
               originX + Math.cos(angle) * dist,
               originY + Math.sin(angle) * dist,
               Math.random() > 0.5 ? MAGIC_COLORS.cyan : MAGIC_COLORS.purple,
-              3
+              2.2
             );
           }
         } else if (spell.phase === 'phase4_reveal' || spell.phase === 'phase5_final') {
@@ -385,7 +271,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
             if (!chordAudioTriggered) {
               chordAudioTriggered = true;
               callbacksRef.current.onAudioCue?.('chord');
-              engine.spawnExplosionBurst(cx, cy, 90);
+              engine.spawnExplosionBurst(cx, cy, 32);
             }
             if (lastTextState !== 'reveal') {
               lastTextState = 'reveal';
@@ -400,40 +286,20 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
 
           const circleAlpha =
             spell.phase === 'phase4_reveal'
-              ? 0.85
-              : Math.max(0, 0.85 * (1 - spell.phaseProgress));
+              ? 0.7
+              : Math.max(0, 0.7 * (1 - spell.phaseProgress));
 
-          const baseRadius = Math.min(width, height) * 0.34;
+          const baseRadius = Math.min(width, height) * 0.3;
           drawMagicCircle(ctx, {
             x: cx,
             y: cy,
             radius: baseRadius,
-            rotation: timeSec * 0.75,
+            rotation: timeSec * 0.65,
             alpha: circleAlpha,
-            glowIntensity: 28,
           });
 
-          // Electric lightning arcs framing the MAGANGHUB BATCH 3 title
-          if (spell.phase === 'phase4_reveal' && Math.random() < 0.55) {
-            const side = Math.random() > 0.5 ? 1 : -1;
-            const xStart = cx + side * (Math.random() * 180 + 40);
-            const yStart = cy + (Math.random() - 0.5) * 140;
-            const xEnd = xStart + (Math.random() - 0.5) * 220;
-            const yEnd = yStart + (Math.random() - 0.5) * 140;
-            drawLightningBolt(
-              ctx,
-              xStart,
-              yStart,
-              xEnd,
-              yEnd,
-              Math.random() > 0.4 ? MAGIC_COLORS.electric : MAGIC_COLORS.purple,
-              2.2
-            );
-          }
-
-          // Slow ambient embers drifting in final phase
-          if (Math.random() < 0.65) {
-            engine.spawnAmbientEmbers(width, height, 2);
+          if (Math.random() < 0.3) {
+            engine.spawnAmbientEmbers(width, height, 1);
           }
         }
       } else if (lastTextState !== 'hidden') {
@@ -444,9 +310,8 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
       engine.update(dtSec);
       engine.render(ctx);
 
-      // Brief explosion flash overlay
       if (spell.flashAlpha > 0.01) {
-        ctx.fillStyle = `rgba(224, 242, 254, ${spell.flashAlpha.toFixed(3)})`;
+        ctx.fillStyle = `rgba(224, 242, 254, ${(spell.flashAlpha * 0.55).toFixed(3)})`;
         ctx.fillRect(0, 0, width, height);
       }
 
@@ -465,67 +330,51 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
 
   return (
     <div ref={stageRef} className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-      {/* Three.js 3D arcane particle backdrop */}
-      <div ref={threeContainerRef} className="absolute inset-0 opacity-80" />
-
-      {/* Main 60fps HTML5 Canvas for hand energy, magic circle, particles & lightning */}
+      {/* Lightweight 60fps HTML5 Canvas */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Phase 4 & 5: Cinematic MAGANGHUB BATCH 3 Text Reveal */}
+      {/* Phase 4 & 5: Cinematic Text Reveal */}
       <AnimatePresence>
         {textRevealState !== 'hidden' && (
           <motion.div
             key="maganghub-reveal"
-            initial={{ opacity: 0, scale: 0.35, filter: 'blur(16px)' }}
+            initial={{ opacity: 0, scale: 0.75 }}
             animate={
               textRevealState === 'fading'
-                ? { opacity: 0, scale: 1.06, filter: 'blur(6px)' }
-                : { opacity: 1, scale: 1, filter: 'blur(0px)' }
+                ? { opacity: 0, scale: 1.03 }
+                : { opacity: 1, scale: 1 }
             }
-            exit={{ opacity: 0, scale: 1.1, filter: 'blur(10px)' }}
+            exit={{ opacity: 0, scale: 1.05 }}
             transition={{
-              duration: textRevealState === 'fading' ? 1.0 : 0.65,
+              duration: textRevealState === 'fading' ? 0.8 : 0.45,
               ease: [0.16, 1, 0.3, 1],
             }}
-            className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center"
+            className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
           >
-            <div className="animate-float-arcane relative inline-flex flex-col items-center">
-              {/* Backlit aura behind text */}
-              <div
-                className="pointer-events-none absolute -inset-x-16 -inset-y-10 rounded-full opacity-75 blur-3xl"
+            <div className="animate-float-arcane relative max-w-4xl rounded-3xl border border-cyan-400/35 bg-slate-950/60 px-6 py-8 shadow-[0_0_50px_rgba(34,211,238,0.28)] backdrop-blur-md sm:px-12 sm:py-10">
+              <div className="animate-energy-sweep pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-transparent via-white/40 to-transparent blur-sm" />
+
+              <h1
+                className="font-display relative text-2xl leading-tight font-extrabold tracking-wide text-white sm:text-4xl md:text-5xl"
                 style={{
-                  background:
-                    'radial-gradient(circle, rgba(34,211,238,0.45) 0%, rgba(168,85,247,0.35) 50%, transparent 75%)',
+                  textShadow:
+                    '0 0 14px rgba(34, 211, 238, 0.9), 0 0 32px rgba(168, 85, 247, 0.75)',
                 }}
-              />
+              >
+                Halo saya anak magangHub Batch 3
+              </h1>
 
-              {/* Sweeping energy slash across the title */}
-              <div className="pointer-events-none relative overflow-hidden px-4 py-2">
-                <div className="animate-energy-sweep pointer-events-none absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-transparent via-white/80 to-transparent blur-sm" />
-
-                <h1
-                  className="font-display relative text-4xl font-black tracking-[0.14em] text-white sm:text-6xl md:text-7xl lg:text-8xl"
+              <div className="mt-4 flex items-center justify-center gap-3">
+                <span className="h-[2px] w-10 bg-gradient-to-r from-transparent to-cyan-400 sm:w-20" />
+                <p
+                  className="font-display bg-gradient-to-r from-cyan-300 via-white to-purple-300 bg-clip-text text-lg font-bold tracking-[0.16em] text-transparent sm:text-2xl md:text-3xl"
                   style={{
-                    textShadow:
-                      '0 0 18px rgba(34, 211, 238, 0.95), 0 0 42px rgba(59, 130, 246, 0.85), 0 0 80px rgba(168, 85, 247, 0.9)',
+                    filter: 'drop-shadow(0 0 12px rgba(34, 211, 238, 0.8))',
                   }}
                 >
-                  MAGANGHUB
-                </h1>
-              </div>
-
-              <div className="mt-2 flex items-center gap-4">
-                <span className="h-[2px] w-12 bg-gradient-to-r from-transparent to-cyan-400 shadow-[0_0_12px_#22d3ee] sm:w-24" />
-                <span
-                  className="font-display bg-gradient-to-r from-cyan-300 via-white to-purple-300 bg-clip-text text-2xl font-extrabold tracking-[0.3em] text-transparent sm:text-4xl md:text-5xl"
-                  style={{
-                    filter:
-                      'drop-shadow(0 0 16px rgba(34, 211, 238, 0.85)) drop-shadow(0 0 32px rgba(168, 85, 247, 0.7))',
-                  }}
-                >
-                  BATCH 3
-                </span>
-                <span className="h-[2px] w-12 bg-gradient-to-l from-transparent to-purple-400 shadow-[0_0_12px_#a855f7] sm:w-24" />
+                  BPN/ATR kab sampang
+                </p>
+                <span className="h-[2px] w-10 bg-gradient-to-l from-transparent to-purple-400 sm:w-20" />
               </div>
             </div>
           </motion.div>

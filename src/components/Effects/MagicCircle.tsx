@@ -25,7 +25,6 @@ export function drawMagicCircle(
     alpha,
     primaryColor = MAGIC_COLORS.cyan,
     secondaryColor = MAGIC_COLORS.purple,
-    glowIntensity = 22,
   }: MagicCircleOptions
 ): void {
   if (radius <= 2 || alpha <= 0.01) return;
@@ -49,15 +48,13 @@ export function drawMagicCircle(
   ctx.save();
   ctx.rotate(rotation);
   ctx.strokeStyle = primaryColor;
-  ctx.shadowColor = primaryColor;
-  ctx.shadowBlur = glowIntensity;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
 
   // Segmented arcane ticks on outer ring
-  const tickCount = 24;
+  const tickCount = 16;
   for (let i = 0; i < tickCount; i++) {
     const a = (i / tickCount) * Math.PI * 2;
     const inner = i % 2 === 0 ? radius * 0.88 : radius * 0.93;
@@ -88,9 +85,7 @@ export function drawMagicCircle(
   ctx.rotate(-rotation * 1.4);
 
   ctx.strokeStyle = primaryColor;
-  ctx.shadowColor = primaryColor;
-  ctx.shadowBlur = glowIntensity * 0.8;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.8;
   ctx.setLineDash([12, 8]);
   ctx.beginPath();
   ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);

@@ -26,6 +26,29 @@ export interface ShockwaveRing {
   color: string;
 }
 
+interface HeartParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  rotation: number;
+  vr: number;
+  alpha: number;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
+interface RainDrop {
+  x: number;
+  y: number;
+  vy: number;
+  vx: number;
+  length: number;
+  alpha: number;
+}
+
 const PALETTE = [
   MAGIC_COLORS.cyan,
   MAGIC_COLORS.blue,
@@ -34,13 +57,19 @@ const PALETTE = [
   MAGIC_COLORS.white,
 ];
 
+const LOVE_PALETTE = ['#fb7185', '#f43f5e', '#ec4899', '#e879f9', '#fda4af'];
+
 /**
  * High-performance Canvas 2D particle & shockwave system capped to prevent frame drops.
  */
 export class ParticleSystemEngine {
   private particles: Particle[] = [];
   private shockwaves: ShockwaveRing[] = [];
+  private hearts: HeartParticle[] = [];
+  private raindrops: RainDrop[] = [];
   private readonly maxParticles = 110;
+  private readonly maxHearts = 65;
+  private readonly maxRaindrops = 85;
 
   private pickColor(): string {
     return PALETTE[Math.floor(Math.random() * PALETTE.length)];
@@ -49,6 +78,45 @@ export class ParticleSystemEngine {
   public clear(): void {
     this.particles = [];
     this.shockwaves = [];
+    this.hearts = [];
+    this.raindrops = [];
+  }
+
+  public spawnHearts(x: number, y: number, count = 3): void {
+    for (let i = 0; i < count; i++) {
+      if (this.hearts.length >= this.maxHearts) {
+        this.hearts.shift();
+      }
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 70 + Math.random() * 190;
+      this.hearts.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 65,
+        size: 10 + Math.random() * 16,
+        rotation: (Math.random() - 0.5) * 0.6,
+        vr: (Math.random() - 0.5) * 2.2,
+        alpha: 1,
+        life: 0,
+        maxLife: 0.9 + Math.random() * 0.7,
+        color: LOVE_PALETTE[Math.floor(Math.random() * LOVE_PALETTE.length)],
+      });
+    }
+  }
+
+  public spawnRain(width: number, count = 4): void {
+    for (let i = 0; i < count; i++) {
+      if (this.raindrops.length >= this.maxRaindrops) break;
+      this.raindrops.push({
+        x: Math.random() * (width + 80) - 40,
+        y: 75 + Math.random() * 45,
+        vx: -45 - Math.random() * 25,
+        vy: 560 + Math.random() * 260,
+        length: 14 + Math.random() * 18,
+        alpha: 0.45 + Math.random() * 0.45,
+      });
+    }
   }
 
   public spawnFingertipSparks(x: number, y: number, count = 2): void {
@@ -188,6 +256,31 @@ export class ParticleSystemEngine {
         this.shockwaves.splice(i, 1);
       }
     }
+
+    for (let i = this.hearts.length - 1; i >= 0; i--) {
+      const h = this.hearts[i];
+      h.life += dt;
+      if (h.life >= h.maxLife) {
+        this.hearts.splice(i, 1);
+        continue;
+      }
+      h.vx *= 0.97;
+      h.vy = h.vy * 0.97 - 25 * dt;
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      h.rotation += h.vr * dt;
+      h.alpha = 1 - h.life / h.maxLife;
+    }
+
+    const maxRainY = typeof window !== 'undefined' ? window.innerHeight + 40 : 1200;
+    for (let i = this.raindrops.length - 1; i >= 0; i--) {
+      const r = this.raindrops[i];
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      if (r.y > maxRainY) {
+        this.raindrops.splice(i, 1);
+      }
+    }
   }
 
   public render(ctx: CanvasRenderingContext2D): void {
@@ -214,6 +307,42 @@ export class ParticleSystemEngine {
     }
 
     ctx.restore();
+
+    // Crisp raindrops
+    if (this.raindrops.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      for (const r of this.raindrops) {
+        ctx.globalAlpha = r.alpha;
+        ctx.beginPath();
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x + r.vx * 0.028, r.y + r.length);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Floating heart particles
+    if (this.hearts.length > 0) {
+      ctx.save();
+      for (const h of this.hearts) {
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.rotation);
+        ctx.globalAlpha = Math.max(0, h.alpha);
+        ctx.fillStyle = h.color;
+        const s = h.size * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.45);
+        ctx.bezierCurveTo(-s * 1.1, -s * 0.35, -s * 0.55, -s * 1.25, 0, -s * 0.45);
+        ctx.bezierCurveTo(s * 0.55, -s * 1.25, s * 1.1, -s * 0.35, 0, s * 0.45);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
   }
 }
 

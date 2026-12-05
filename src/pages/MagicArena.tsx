@@ -202,6 +202,24 @@ export const MagicArena: React.FC = () => {
                   </span>
                   <span className="text-slate-300">= Dafa Ahmad Fahrisi</span>
                 </li>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 rounded bg-sky-500/20 px-1.5 py-0.5 font-semibold text-sky-300">
+                    2 Jempol Bawah
+                  </span>
+                  <span className="text-slate-300">= Awan &amp; Hujan</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 rounded bg-rose-500/20 px-1.5 py-0.5 font-semibold text-rose-300">
+                    Jari Love
+                  </span>
+                  <span className="text-slate-300">= Spam Love</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 rounded bg-fuchsia-500/20 px-1.5 py-0.5 font-semibold text-fuchsia-300">
+                    2 Metal
+                  </span>
+                  <span className="text-slate-300">= Efek Diskotik</span>
+                </li>
               </ul>
             </div>
           ) : (

@@ -38,6 +38,13 @@ export type GesturePhaseStatus =
 
 export type SpellType = 'maganghub' | 'dafa_intro';
 
+export type LiveEffectType = 'none' | 'rain_cloud' | 'love_spam' | 'disco';
+
+export interface LiveEffectRecognition {
+  effect: LiveEffectType;
+  origin: Point3D;
+}
+
 export interface TwoPinkyRecognitionResult {
   isTwoPinkyGesture: boolean;
   confidence: number;
@@ -377,6 +384,143 @@ export function recognizeTwoPinkyGesture(
     confidence: 0,
     palmCenter: { x: 0.5, y: 0.5, z: 0 },
   };
+}
+
+/**
+ * Detects 2 thumbs pointing downward (other 4 fingers folded on both hands).
+ */
+export function recognizeTwoThumbsDown(
+  handsLandmarks: Point3D[][],
+  handednessList: HandednessLabel[] = []
+): boolean {
+  if (!handsLandmarks || handsLandmarks.length < 2) return false;
+
+  for (let i = 0; i < 2; i++) {
+    const lm = handsLandmarks[i];
+    const info = detectHand(lm);
+    if (!info.detected) return false;
+
+    const states = detectFingerStates(lm, handednessList[i] ?? 'Unknown');
+    if (states.index || states.middle || states.ring || states.pinky) {
+      return false;
+    }
+
+    const thumbTip = lm[THUMB_TIP];
+    const thumbMcp = lm[THUMB_MCP];
+    const wrist = lm[WRIST];
+    const pinkyMcp = lm[PINKY_MCP];
+
+    const thumbOut = distance2D(thumbTip, pinkyMcp) > info.handScale * 0.72;
+    // +y is downward in normalized camera coordinates
+    const pointingDown =
+      thumbTip.y > thumbMcp.y + info.handScale * 0.25 &&
+      thumbTip.y > wrist.y + info.handScale * 0.05;
+
+    if (!thumbOut || !pointingDown) return false;
+  }
+
+  return true;
+}
+
+/**
+ * Detects a heart/love gesture (either two-hand heart or single-hand finger heart)
+ * and returns the center of the heart's hole for spawning hearts.
+ */
+export function recognizeHeartGesture(
+  handsLandmarks: Point3D[][],
+  handednessList: HandednessLabel[] = []
+): { detected: boolean; center: Point3D } {
+  if (!handsLandmarks || handsLandmarks.length === 0) {
+    return { detected: false, center: { x: 0.5, y: 0.5, z: 0 } };
+  }
+
+  // Case 1: Two-hand heart (index tips near each other, thumb tips near each other below index)
+  if (handsLandmarks.length >= 2) {
+    const h0 = handsLandmarks[0];
+    const h1 = handsLandmarks[1];
+    if (h0.length >= 21 && h1.length >= 21) {
+      const idxDist = distance2D(h0[INDEX_TIP], h1[INDEX_TIP]);
+      const thumbDist = distance2D(h0[THUMB_TIP], h1[THUMB_TIP]);
+      const avgIndexY = (h0[INDEX_TIP].y + h1[INDEX_TIP].y) / 2;
+      const avgThumbY = (h0[THUMB_TIP].y + h1[THUMB_TIP].y) / 2;
+
+      if (idxDist < 0.15 && thumbDist < 0.15 && avgThumbY > avgIndexY + 0.02) {
+        const cx =
+          (h0[INDEX_TIP].x + h1[INDEX_TIP].x + h0[THUMB_TIP].x + h1[THUMB_TIP].x) / 4;
+        const cy = (avgIndexY + avgThumbY) / 2;
+        return { detected: true, center: { x: cx, y: cy, z: 0 } };
+      }
+    }
+  }
+
+  // Case 2: Single-hand Korean finger-heart (thumb tip & index tip crossed/touching, others folded)
+  for (let i = 0; i < handsLandmarks.length; i++) {
+    const lm = handsLandmarks[i];
+    const info = detectHand(lm);
+    if (!info.detected) continue;
+    const states = detectFingerStates(lm, handednessList[i] ?? 'Unknown');
+    if (states.middle || states.ring || states.pinky) continue;
+
+    const pinchDist = distance2D(lm[THUMB_TIP], lm[INDEX_TIP]);
+    if (pinchDist < info.handScale * 0.45 && lm[INDEX_TIP].y < lm[WRIST].y) {
+      return {
+        detected: true,
+        center: {
+          x: (lm[THUMB_TIP].x + lm[INDEX_TIP].x) / 2,
+          y: (lm[THUMB_TIP].y + lm[INDEX_TIP].y) / 2 - info.handScale * 0.15,
+          z: 0,
+        },
+      };
+    }
+  }
+
+  return { detected: false, center: { x: 0.5, y: 0.5, z: 0 } };
+}
+
+/**
+ * Detects both hands showing the rock/metal sign (index + pinky extended, middle + ring folded).
+ */
+export function recognizeTwoMetalGesture(
+  handsLandmarks: Point3D[][],
+  handednessList: HandednessLabel[] = []
+): boolean {
+  if (!handsLandmarks || handsLandmarks.length < 2) return false;
+
+  for (let i = 0; i < 2; i++) {
+    const lm = handsLandmarks[i];
+    const info = detectHand(lm);
+    if (!info.detected) return false;
+
+    const states = detectFingerStates(lm, handednessList[i] ?? 'Unknown');
+    if (!states.index || !states.pinky || states.middle || states.ring) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Evaluates which live continuous effect gesture (if any) is currently held.
+ */
+export function recognizeLiveEffect(
+  handsLandmarks: Point3D[][],
+  handednessList: HandednessLabel[] = []
+): LiveEffectRecognition {
+  const heart = recognizeHeartGesture(handsLandmarks, handednessList);
+  if (heart.detected) {
+    return { effect: 'love_spam', origin: heart.center };
+  }
+
+  if (recognizeTwoMetalGesture(handsLandmarks, handednessList)) {
+    return { effect: 'disco', origin: { x: 0.5, y: 0.5, z: 0 } };
+  }
+
+  if (recognizeTwoThumbsDown(handsLandmarks, handednessList)) {
+    return { effect: 'rain_cloud', origin: { x: 0.5, y: 0.15, z: 0 } };
+  }
+
+  return { effect: 'none', origin: { x: 0.5, y: 0.5, z: 0 } };
 }
 
 export interface StabilityUpdateResult {

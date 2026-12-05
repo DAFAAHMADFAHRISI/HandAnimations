@@ -54,6 +54,123 @@ function drawLightningBolt(
   ctx.restore();
 }
 
+const DISCO_COLORS = [
+  'rgba(236, 72, 153, 0.32)',  // pink
+  'rgba(34, 211, 238, 0.32)',  // cyan
+  'rgba(168, 85, 247, 0.32)',  // purple
+  'rgba(250, 204, 21, 0.28)',  // gold
+  'rgba(52, 211, 153, 0.28)',  // emerald
+];
+
+function drawDiscoBackdrop(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timeSec: number
+) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Pulsing club ambient wash
+  const beat = 0.5 + 0.5 * Math.sin(timeSec * 8);
+  const bgHue = DISCO_COLORS[Math.floor(timeSec * 3.5) % DISCO_COLORS.length];
+  ctx.fillStyle = bgHue;
+  ctx.globalAlpha = 0.22 + beat * 0.16;
+  ctx.fillRect(0, 0, width, height);
+
+  // Sweeping laser / spotlight cones from top-left, top-center, top-right
+  const sources = [
+    { x: width * 0.2, y: -20, speed: 1.9, offset: 0 },
+    { x: width * 0.5, y: -20, speed: -2.3, offset: 1.2 },
+    { x: width * 0.8, y: -20, speed: 2.1, offset: 2.5 },
+  ];
+
+  sources.forEach((src, idx) => {
+    const angle = Math.PI / 2 + Math.sin(timeSec * src.speed + src.offset) * 0.58;
+    const len = Math.max(width, height) * 1.3;
+    const spread = 0.16;
+
+    const grad = ctx.createLinearGradient(
+      src.x,
+      src.y,
+      src.x + Math.cos(angle) * len,
+      src.y + Math.sin(angle) * len
+    );
+    const col = DISCO_COLORS[(idx + Math.floor(timeSec * 2.5)) % DISCO_COLORS.length];
+    grad.addColorStop(0, col);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(src.x, src.y);
+    ctx.lineTo(
+      src.x + Math.cos(angle - spread) * len,
+      src.y + Math.sin(angle - spread) * len
+    );
+    ctx.lineTo(
+      src.x + Math.cos(angle + spread) * len,
+      src.y + Math.sin(angle + spread) * len
+    );
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Spinning disco ball at top center
+  const bx = width * 0.5;
+  const by = 56;
+  const br = 30;
+  ctx.globalAlpha = 0.95;
+  const ballGrad = ctx.createRadialGradient(bx - 8, by - 8, 4, bx, by, br);
+  ballGrad.addColorStop(0, '#f8fafc');
+  ballGrad.addColorStop(0.5, '#94a3b8');
+  ballGrad.addColorStop(1, '#334155');
+  ctx.fillStyle = ballGrad;
+  ctx.beginPath();
+  ctx.arc(bx, by, br, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Facet sparkles on the disco ball
+  for (let i = 0; i < 10; i++) {
+    const fa = timeSec * 3 + i * 0.65;
+    const fx = bx + Math.cos(fa) * (br * 0.62);
+    const fy = by + Math.sin(fa * 1.3) * (br * 0.55);
+    ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#67e8f9';
+    ctx.fillRect(fx - 2, fy - 2, 4, 4);
+  }
+
+  ctx.restore();
+}
+
+function drawRainClouds(ctx: CanvasRenderingContext2D, width: number, timeSec: number) {
+  ctx.save();
+  const cloudCenters = [
+    { x: width * 0.16, y: 64, r: 58 },
+    { x: width * 0.34, y: 54, r: 72 },
+    { x: width * 0.52, y: 62, r: 68 },
+    { x: width * 0.7, y: 56, r: 70 },
+    { x: width * 0.86, y: 66, r: 56 },
+  ];
+
+  cloudCenters.forEach((c, idx) => {
+    const drift = Math.sin(timeSec * 0.9 + idx) * 10;
+    const cx = c.x + drift;
+    const cy = c.y;
+
+    const grad = ctx.createRadialGradient(cx, cy - 10, c.r * 0.2, cx, cy, c.r * 1.35);
+    grad.addColorStop(0, 'rgba(71, 85, 105, 0.92)');
+    grad.addColorStop(0.6, 'rgba(30, 41, 59, 0.85)');
+    grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, c.r * 1.35, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.restore();
+}
+
 export const EnergyEffect: React.FC<EnergyEffectProps> = ({
   liveDataRef,
   spellStartTimeRef,
@@ -188,6 +305,21 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
               engine.spawnFingertipSparks((1 - lm.x) * width, lm.y * height, 1);
             }
           }
+        }
+      }
+
+      // Live continuous gesture effects (Disco, Rain Cloud, Love Spam)
+      const liveEff = tracking.liveEffect;
+      if (!spell.active && liveEff.effect !== 'none') {
+        if (liveEff.effect === 'disco') {
+          drawDiscoBackdrop(ctx, width, height, timeSec);
+        } else if (liveEff.effect === 'rain_cloud') {
+          drawRainClouds(ctx, width, timeSec);
+          engine.spawnRain(width, 4);
+        } else if (liveEff.effect === 'love_spam') {
+          const hx = (1 - liveEff.origin.x) * width;
+          const hy = liveEff.origin.y * height;
+          engine.spawnHearts(hx, hy, 3);
         }
       }
 

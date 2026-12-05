@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import {
   GestureStabilityDetector,
+  recognizeLiveEffect,
   recognizeThreeFingerGesture,
   recognizeTwoPinkyGesture,
   type FingerStates,
   type GesturePhaseStatus,
   type HandednessLabel,
+  type LiveEffectRecognition,
   type Point3D,
   type SpellType,
   type ThreeFingerRecognitionResult,
@@ -19,6 +21,7 @@ export interface LiveTrackingRefData {
   handedness: HandednessLabel;
   recognition: ThreeFingerRecognitionResult;
   twoPinkyRecognition: TwoPinkyRecognitionResult;
+  liveEffect: LiveEffectRecognition;
   stabilityProgress: number;
   timestamp: number;
 }
@@ -72,6 +75,7 @@ export function useHandTracking({
     handedness: 'Unknown',
     recognition: recognizeThreeFingerGesture(null),
     twoPinkyRecognition: recognizeTwoPinkyGesture([]),
+    liveEffect: { effect: 'none', origin: { x: 0.5, y: 0.5, z: 0 } },
     stabilityProgress: 0,
     timestamp: 0,
   });
@@ -175,6 +179,7 @@ export function useHandTracking({
       handedness: 'Unknown',
       recognition: recognizeThreeFingerGesture(null),
       twoPinkyRecognition: recognizeTwoPinkyGesture([]),
+      liveEffect: { effect: 'none', origin: { x: 0.5, y: 0.5, z: 0 } },
       stabilityProgress: 0,
       timestamp: 0,
     };
@@ -267,13 +272,20 @@ export function useHandTracking({
 
           const recognition = recognizeThreeFingerGesture(rawLandmarks, rawHandedness);
           const twoPinkyRecognition = recognizeTwoPinkyGesture(allLandmarks, handednessList);
+          const liveEffect = isSpellActiveRef.current
+            ? { effect: 'none' as const, origin: { x: 0.5, y: 0.5, z: 0 } }
+            : recognizeLiveEffect(allLandmarks, handednessList);
 
           const threeStability = threeFingerDetectorRef.current.update(
-            !isSpellActiveRef.current && recognition.isThreeFingerGesture,
+            !isSpellActiveRef.current &&
+              liveEffect.effect === 'none' &&
+              recognition.isThreeFingerGesture,
             now
           );
           const twoPinkyStability = twoPinkyDetectorRef.current.update(
-            !isSpellActiveRef.current && twoPinkyRecognition.isTwoPinkyGesture,
+            !isSpellActiveRef.current &&
+              liveEffect.effect === 'none' &&
+              twoPinkyRecognition.isTwoPinkyGesture,
             now
           );
 
@@ -288,11 +300,12 @@ export function useHandTracking({
             handedness: rawHandedness,
             recognition,
             twoPinkyRecognition,
+            liveEffect,
             stabilityProgress,
             timestamp: now,
           };
 
-          if (!isSpellActiveRef.current) {
+          if (!isSpellActiveRef.current && liveEffect.effect === 'none') {
             if (threeStability.shouldTrigger) {
               onTriggerRef.current?.('maganghub', recognition.handInfo.palmCenter);
             } else if (twoPinkyStability.shouldTrigger) {
@@ -304,6 +317,7 @@ export function useHandTracking({
           if (isSpellActiveRef.current) {
             nextStatus = 'magic_activated';
           } else if (
+            liveEffect.effect !== 'none' ||
             recognition.isThreeFingerGesture ||
             twoPinkyRecognition.isTwoPinkyGesture
           ) {

@@ -184,7 +184,7 @@ export const MagicArena: React.FC = () => {
                 <span className="flex items-center gap-2">
                   <KeyRound className="h-3.5 w-3.5 text-cyan-300" />
                   <span className="font-display text-[11px] font-bold tracking-wider text-cyan-300 uppercase">
-                    Password Gesture
+                    Jari Password
                   </span>
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
@@ -226,8 +226,8 @@ export const MagicArena: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsPasswordOpen(true)}
-              title="Password Gesture"
-              aria-label="Password Gesture"
+              title="Jari Password"
+              aria-label="Jari Password"
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-cyan-400/35 bg-slate-950/75 text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.18)] backdrop-blur-md transition-all hover:scale-105 hover:border-cyan-300 hover:bg-slate-900/90"
             >
               <KeyRound className="h-4 w-4" />

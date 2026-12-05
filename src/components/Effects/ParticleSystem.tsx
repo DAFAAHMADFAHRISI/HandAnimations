@@ -67,9 +67,9 @@ export class ParticleSystemEngine {
   private shockwaves: ShockwaveRing[] = [];
   private hearts: HeartParticle[] = [];
   private raindrops: RainDrop[] = [];
-  private readonly maxParticles = 110;
-  private readonly maxHearts = 65;
-  private readonly maxRaindrops = 85;
+  private readonly maxParticles = 160;
+  private readonly maxHearts = 220;
+  private readonly maxRaindrops = 260;
 
   private pickColor(): string {
     return PALETTE[Math.floor(Math.random() * PALETTE.length)];
@@ -82,39 +82,62 @@ export class ParticleSystemEngine {
     this.raindrops = [];
   }
 
-  public spawnHearts(x: number, y: number, count = 3): void {
+  public spawnHearts(x: number, y: number, count = 10): void {
     for (let i = 0; i < count; i++) {
       if (this.hearts.length >= this.maxHearts) {
         this.hearts.shift();
       }
       const angle = Math.random() * Math.PI * 2;
-      const speed = 70 + Math.random() * 190;
+      const speed = 90 + Math.random() * 260;
       this.hearts.push({
-        x: x + (Math.random() - 0.5) * 14,
-        y: y + (Math.random() - 0.5) * 14,
+        x: x + (Math.random() - 0.5) * 20,
+        y: y + (Math.random() - 0.5) * 20,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 65,
-        size: 10 + Math.random() * 16,
-        rotation: (Math.random() - 0.5) * 0.6,
-        vr: (Math.random() - 0.5) * 2.2,
+        vy: Math.sin(angle) * speed - 80,
+        size: 10 + Math.random() * 22,
+        rotation: (Math.random() - 0.5) * 0.8,
+        vr: (Math.random() - 0.5) * 2.8,
         alpha: 1,
         life: 0,
-        maxLife: 0.9 + Math.random() * 0.7,
+        maxLife: 1.0 + Math.random() * 0.8,
         color: LOVE_PALETTE[Math.floor(Math.random() * LOVE_PALETTE.length)],
       });
     }
   }
 
-  public spawnRain(width: number, count = 4): void {
+  public spawnRain(width: number, count = 14): void {
     for (let i = 0; i < count; i++) {
-      if (this.raindrops.length >= this.maxRaindrops) break;
+      if (this.raindrops.length >= this.maxRaindrops) {
+        this.raindrops.shift();
+      }
       this.raindrops.push({
-        x: Math.random() * (width + 80) - 40,
-        y: 75 + Math.random() * 45,
-        vx: -45 - Math.random() * 25,
-        vy: 560 + Math.random() * 260,
-        length: 14 + Math.random() * 18,
-        alpha: 0.45 + Math.random() * 0.45,
+        x: Math.random() * (width + 120) - 60,
+        y: 65 + Math.random() * 55,
+        vx: -55 - Math.random() * 35,
+        vy: 640 + Math.random() * 320,
+        length: 18 + Math.random() * 24,
+        alpha: 0.55 + Math.random() * 0.45,
+      });
+    }
+  }
+
+  public spawnDiscoSparkles(width: number, height: number, count = 8): void {
+    const discoColors = ['#ec4899', '#22d3ee', '#facc15', '#a855f7', '#34d399', '#ffffff'];
+    for (let i = 0; i < count; i++) {
+      if (this.particles.length >= this.maxParticles) {
+        this.particles.shift();
+      }
+      this.particles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 140,
+        vy: (Math.random() - 0.5) * 140,
+        size: 2.5 + Math.random() * 4.5,
+        alpha: 1,
+        life: 0,
+        maxLife: 0.35 + Math.random() * 0.35,
+        color: discoColors[Math.floor(Math.random() * discoColors.length)],
+        mode: 'normal',
       });
     }
   }
@@ -312,13 +335,13 @@ export class ParticleSystemEngine {
     if (this.raindrops.length > 0) {
       ctx.save();
       ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 2;
       ctx.lineCap = 'round';
       for (const r of this.raindrops) {
         ctx.globalAlpha = r.alpha;
         ctx.beginPath();
         ctx.moveTo(r.x, r.y);
-        ctx.lineTo(r.x + r.vx * 0.028, r.y + r.length);
+        ctx.lineTo(r.x + r.vx * 0.032, r.y + r.length);
         ctx.stroke();
       }
       ctx.restore();

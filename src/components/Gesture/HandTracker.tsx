@@ -14,78 +14,83 @@ export function drawHandLandmarksOverlay(
   timeSec: number,
   spellBoost = 0
 ): void {
-  const { landmarks, recognition, stabilityProgress } = tracking;
-  if (!landmarks || landmarks.length < 21) return;
+  const hands =
+    tracking.allLandmarks.length > 0
+      ? tracking.allLandmarks
+      : tracking.landmarks
+      ? [tracking.landmarks]
+      : [];
+  if (hands.length === 0) return;
 
-  const isThree = recognition.isThreeFingerGesture;
+  const { recognition, twoPinkyRecognition, stabilityProgress } = tracking;
+  const isGesture =
+    recognition.isThreeFingerGesture || twoPinkyRecognition.isTwoPinkyGesture;
   const boost = Math.max(spellBoost, stabilityProgress);
 
   ctx.save();
-
-  // Outer energy glow along bone connections
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
-    const a = landmarks[startIdx];
-    const b = landmarks[endIdx];
-    const ax = (1 - a.x) * width;
-    const ay = a.y * height;
-    const bx = (1 - b.x) * width;
-    const by = b.y * height;
-
-    const grad = ctx.createLinearGradient(ax, ay, bx, by);
-    grad.addColorStop(0, isThree ? MAGIC_COLORS.cyan : MAGIC_COLORS.blue);
-    grad.addColorStop(1, MAGIC_COLORS.purple);
-
-    ctx.strokeStyle = grad;
-    ctx.shadowColor = isThree ? MAGIC_COLORS.cyan : MAGIC_COLORS.purple;
-    ctx.shadowBlur = 14 + boost * 18;
-    ctx.lineWidth = 2.5 + boost * 2.5;
-
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
-    ctx.stroke();
-
-    // Inner bright core
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.65)';
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
-    ctx.stroke();
-  }
-
-  // Fingertip indices: thumb(4), index(8), middle(12), ring(16), pinky(20)
   const tipIndices = new Set([4, 8, 12, 16, 20]);
 
-  for (let i = 0; i < landmarks.length; i++) {
-    const lm = landmarks[i];
-    const x = (1 - lm.x) * width;
-    const y = lm.y * height;
-    const isTip = tipIndices.has(i);
+  for (const landmarks of hands) {
+    if (!landmarks || landmarks.length < 21) continue;
 
-    const pulse = 1 + Math.sin(timeSec * 8 + i) * 0.2;
-    const radius = (isTip ? 5.5 : 3.2) * pulse + boost * 2;
+    for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
+      const a = landmarks[startIdx];
+      const b = landmarks[endIdx];
+      const ax = (1 - a.x) * width;
+      const ay = a.y * height;
+      const bx = (1 - b.x) * width;
+      const by = b.y * height;
 
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = isTip
-      ? isThree
-        ? MAGIC_COLORS.white
-        : MAGIC_COLORS.cyan
-      : MAGIC_COLORS.purple;
-    ctx.shadowColor = isTip ? MAGIC_COLORS.cyan : MAGIC_COLORS.purple;
-    ctx.shadowBlur = isTip ? 18 : 10;
-    ctx.fill();
+      const grad = ctx.createLinearGradient(ax, ay, bx, by);
+      grad.addColorStop(0, isGesture ? MAGIC_COLORS.cyan : MAGIC_COLORS.blue);
+      grad.addColorStop(1, MAGIC_COLORS.purple);
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.5 + boost * 2.2;
+
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.65)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < landmarks.length; i++) {
+      const lm = landmarks[i];
+      const x = (1 - lm.x) * width;
+      const y = lm.y * height;
+      const isTip = tipIndices.has(i);
+
+      const pulse = 1 + Math.sin(timeSec * 8 + i) * 0.18;
+      const radius = (isTip ? 5 : 3) * pulse + boost * 1.8;
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = isTip
+        ? isGesture
+          ? MAGIC_COLORS.white
+          : MAGIC_COLORS.cyan
+        : MAGIC_COLORS.purple;
+      ctx.fill();
+    }
   }
 
-  // Stability charging ring around palm when 3-finger gesture is held
-  if (isThree && stabilityProgress > 0.02) {
-    const px = (1 - recognition.handInfo.palmCenter.x) * width;
-    const py = recognition.handInfo.palmCenter.y * height;
+  // Stability charging ring around target palm when gesture is held
+  if (isGesture && stabilityProgress > 0.02) {
+    const center = twoPinkyRecognition.isTwoPinkyGesture
+      ? twoPinkyRecognition.palmCenter
+      : recognition.handInfo.palmCenter;
+    const px = (1 - center.x) * width;
+    const py = center.y * height;
     const ringRadius = Math.max(36, recognition.handInfo.handScale * width * 0.45);
 
     ctx.beginPath();
@@ -97,8 +102,6 @@ export function drawHandLandmarksOverlay(
       -Math.PI / 2 + Math.PI * 2 * stabilityProgress
     );
     ctx.strokeStyle = MAGIC_COLORS.cyan;
-    ctx.shadowColor = MAGIC_COLORS.cyan;
-    ctx.shadowBlur = 20;
     ctx.lineWidth = 4;
     ctx.stroke();
   }

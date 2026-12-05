@@ -3,23 +3,28 @@ import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import {
   GestureStabilityDetector,
   recognizeThreeFingerGesture,
+  recognizeTwoPinkyGesture,
   type FingerStates,
   type GesturePhaseStatus,
   type HandednessLabel,
   type Point3D,
+  type SpellType,
   type ThreeFingerRecognitionResult,
+  type TwoPinkyRecognitionResult,
 } from '../utils/gestureDetection';
 
 export interface LiveTrackingRefData {
   landmarks: Point3D[] | null;
+  allLandmarks: Point3D[][];
   handedness: HandednessLabel;
   recognition: ThreeFingerRecognitionResult;
+  twoPinkyRecognition: TwoPinkyRecognitionResult;
   stabilityProgress: number;
   timestamp: number;
 }
 
 export interface UseHandTrackingOptions {
-  onThreeFingerTrigger?: (palmCenter: Point3D) => void;
+  onSpellTrigger?: (spellType: SpellType, palmCenter: Point3D) => void;
   isSpellActiveRef: React.MutableRefObject<boolean>;
 }
 
@@ -35,7 +40,7 @@ const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 export function useHandTracking({
-  onThreeFingerTrigger,
+  onSpellTrigger,
   isSpellActiveRef,
 }: UseHandTrackingOptions) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -43,10 +48,19 @@ export function useHandTracking({
   const landmarkerRef = useRef<HandLandmarker | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const lastVideoTimeRef = useRef<number>(-1);
-  const stabilityDetectorRef = useRef(
+
+  const threeFingerDetectorRef = useRef(
     new GestureStabilityDetector({
       holdDurationMs: 360,
-      cooldownMs: 4100,
+      cooldownMs: 7100,
+      gracePeriodMs: 160,
+    })
+  );
+
+  const twoPinkyDetectorRef = useRef(
+    new GestureStabilityDetector({
+      holdDurationMs: 360,
+      cooldownMs: 7100,
       gracePeriodMs: 160,
     })
   );
@@ -54,8 +68,10 @@ export function useHandTracking({
   // High-frequency ref data read directly by the 60fps Canvas without React re-renders
   const liveDataRef = useRef<LiveTrackingRefData>({
     landmarks: null,
+    allLandmarks: [],
     handedness: 'Unknown',
     recognition: recognizeThreeFingerGesture(null),
+    twoPinkyRecognition: recognizeTwoPinkyGesture([]),
     stabilityProgress: 0,
     timestamp: 0,
   });
@@ -68,10 +84,10 @@ export function useHandTracking({
   const [fingerStates, setFingerStates] = useState<FingerStates>(DEFAULT_FINGERS);
   const [extendedCount, setExtendedCount] = useState(0);
 
-  const onTriggerRef = useRef(onThreeFingerTrigger);
-  onTriggerRef.current = onThreeFingerTrigger;
+  const onTriggerRef = useRef(onSpellTrigger);
+  onTriggerRef.current = onSpellTrigger;
 
-  // Initialize MediaPipe HandLandmarker once
+  // Initialize MediaPipe HandLandmarker once (numHands: 2 for 2-pinky detection)
   useEffect(() => {
     let cancelled = false;
 
@@ -87,20 +103,19 @@ export function useHandTracking({
               delegate: 'GPU',
             },
             runningMode: 'VIDEO',
-            numHands: 1,
+            numHands: 2,
             minHandDetectionConfidence: 0.55,
             minHandPresenceConfidence: 0.55,
             minTrackingConfidence: 0.55,
           });
         } catch {
-          // Fallback to CPU delegate if WebGL/GPU delegate is unavailable
           landmarker = await HandLandmarker.createFromOptions(vision, {
             baseOptions: {
               modelAssetPath: MODEL_URL,
               delegate: 'CPU',
             },
             runningMode: 'VIDEO',
-            numHands: 1,
+            numHands: 2,
             minHandDetectionConfidence: 0.55,
             minHandPresenceConfidence: 0.55,
             minTrackingConfidence: 0.55,
@@ -152,11 +167,14 @@ export function useHandTracking({
     }
 
     lastVideoTimeRef.current = -1;
-    stabilityDetectorRef.current.reset();
+    threeFingerDetectorRef.current.reset();
+    twoPinkyDetectorRef.current.reset();
     liveDataRef.current = {
       landmarks: null,
+      allLandmarks: [],
       handedness: 'Unknown',
       recognition: recognizeThreeFingerGesture(null),
+      twoPinkyRecognition: recognizeTwoPinkyGesture([]),
       stabilityProgress: 0,
       timestamp: 0,
     };
@@ -169,7 +187,8 @@ export function useHandTracking({
   }, []);
 
   const resetGestureDetector = useCallback(() => {
-    stabilityDetectorRef.current.reset();
+    threeFingerDetectorRef.current.reset();
+    twoPinkyDetectorRef.current.reset();
   }, []);
 
   const startCamera = useCallback(async () => {
@@ -239,34 +258,55 @@ export function useHandTracking({
           frameCounter++;
 
           const results = landmarker.detectForVideo(video, now);
-          const rawLandmarks = results.landmarks?.[0] ?? null;
-          const rawHandedness =
-            (results.handedness?.[0]?.[0]?.categoryName as HandednessLabel | undefined) ??
-            'Unknown';
+          const allLandmarks = results.landmarks ?? [];
+          const rawLandmarks = allLandmarks[0] ?? null;
+          const handednessList: HandednessLabel[] = (results.handedness ?? []).map(
+            (h) => (h?.[0]?.categoryName as HandednessLabel | undefined) ?? 'Unknown'
+          );
+          const rawHandedness = handednessList[0] ?? 'Unknown';
 
           const recognition = recognizeThreeFingerGesture(rawLandmarks, rawHandedness);
-          const stability = stabilityDetectorRef.current.update(
-            recognition.isThreeFingerGesture,
+          const twoPinkyRecognition = recognizeTwoPinkyGesture(allLandmarks, handednessList);
+
+          const threeStability = threeFingerDetectorRef.current.update(
+            !isSpellActiveRef.current && recognition.isThreeFingerGesture,
             now
+          );
+          const twoPinkyStability = twoPinkyDetectorRef.current.update(
+            !isSpellActiveRef.current && twoPinkyRecognition.isTwoPinkyGesture,
+            now
+          );
+
+          const stabilityProgress = Math.max(
+            threeStability.stabilityProgress,
+            twoPinkyStability.stabilityProgress
           );
 
           liveDataRef.current = {
             landmarks: rawLandmarks,
+            allLandmarks,
             handedness: rawHandedness,
             recognition,
-            stabilityProgress: stability.stabilityProgress,
+            twoPinkyRecognition,
+            stabilityProgress,
             timestamp: now,
           };
 
-          if (stability.shouldTrigger) {
-            onTriggerRef.current?.(recognition.handInfo.palmCenter);
+          if (!isSpellActiveRef.current) {
+            if (threeStability.shouldTrigger) {
+              onTriggerRef.current?.('maganghub', recognition.handInfo.palmCenter);
+            } else if (twoPinkyStability.shouldTrigger) {
+              onTriggerRef.current?.('dafa_intro', twoPinkyRecognition.palmCenter);
+            }
           }
 
-          // Determine UI status without unnecessary re-renders
           let nextStatus: GesturePhaseStatus = 'waiting';
           if (isSpellActiveRef.current) {
             nextStatus = 'magic_activated';
-          } else if (recognition.isThreeFingerGesture) {
+          } else if (
+            recognition.isThreeFingerGesture ||
+            twoPinkyRecognition.isTwoPinkyGesture
+          ) {
             nextStatus = 'gesture_recognized';
           } else if (recognition.handInfo.detected) {
             nextStatus = 'hand_detected';
@@ -311,7 +351,6 @@ export function useHandTracking({
     };
   }, [isCameraActive, isSpellActiveRef]);
 
-  // Ensure camera stops when component unmounts
   useEffect(() => {
     return () => {
       stopCamera();

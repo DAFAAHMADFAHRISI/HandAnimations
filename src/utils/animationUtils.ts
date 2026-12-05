@@ -17,15 +17,15 @@ export interface SpellTimelineState {
   flashAlpha: number;
 }
 
-// Total spell duration: 4.0 seconds (snappy & lightweight)
-export const SPELL_DURATION_MS = 4000;
+// Total spell duration: 7.0 seconds with long readable text reveal
+export const SPELL_DURATION_MS = 7000;
 
 export const PHASE_WINDOWS = {
-  phase1: { start: 0, end: 450 },       // Hand Detection & aura ignition
-  phase2: { start: 450, end: 1200 },    // Energy Charging & rotating magic circle
-  phase3: { start: 1200, end: 1650 },   // Magic Explosion, shockwave, flash
-  phase4: { start: 1650, end: 3150 },   // Text Reveal
-  phase5: { start: 3150, end: 4000 },   // Final Effect & fade out
+  phase1: { start: 0, end: 400 },       // Hand Detection & aura ignition
+  phase2: { start: 400, end: 1050 },    // Energy Charging & rotating magic circle
+  phase3: { start: 1050, end: 1450 },   // Magic Explosion, shockwave, flash
+  phase4: { start: 1450, end: 6000 },   // Text Reveal (stays visible ~4.5s)
+  phase5: { start: 6000, end: 7000 },   // Final Effect & fade out
 } as const;
 
 export const MAGIC_COLORS = {

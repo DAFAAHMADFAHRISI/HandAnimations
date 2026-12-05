@@ -7,7 +7,7 @@ import { CameraControls } from '../components/UI/CameraControls';
 import { GestureStatus } from '../components/UI/GestureStatus';
 import { useHandTracking } from '../hooks/useHandTracking';
 import type { SpellPhase } from '../utils/animationUtils';
-import type { Point3D } from '../utils/gestureDetection';
+import type { Point3D, SpellType } from '../utils/gestureDetection';
 import { soundEngine } from '../utils/soundEffects';
 
 export const MagicArena: React.FC = () => {
@@ -16,11 +16,13 @@ export const MagicArena: React.FC = () => {
   const spellOriginRef = useRef<Point3D>({ x: 0.5, y: 0.5, z: 0 });
 
   const [spellPhase, setSpellPhase] = useState<SpellPhase>('idle');
+  const [activeSpellType, setActiveSpellType] = useState<SpellType>('maganghub');
   const [isSoundEnabled, setIsSoundEnabled] = useState(true);
 
-  const handleThreeFingerTrigger = useCallback((palmCenter: Point3D) => {
+  const handleSpellTrigger = useCallback((spellType: SpellType, palmCenter: Point3D) => {
     if (isSpellActiveRef.current) return;
     isSpellActiveRef.current = true;
+    setActiveSpellType(spellType);
     spellOriginRef.current = palmCenter;
     spellStartTimeRef.current = performance.now();
     soundEngine.playActivation();
@@ -40,7 +42,7 @@ export const MagicArena: React.FC = () => {
     stopCamera,
     resetGestureDetector,
   } = useHandTracking({
-    onThreeFingerTrigger: handleThreeFingerTrigger,
+    onSpellTrigger: handleSpellTrigger,
     isSpellActiveRef,
   });
 
@@ -94,6 +96,7 @@ export const MagicArena: React.FC = () => {
         spellStartTimeRef={spellStartTimeRef}
         spellOriginRef={spellOriginRef}
         isSpellActiveRef={isSpellActiveRef}
+        activeSpellType={activeSpellType}
         onPhaseChange={setSpellPhase}
         onSpellComplete={handleSpellComplete}
         onAudioCue={handleAudioCue}
@@ -128,12 +131,14 @@ export const MagicArena: React.FC = () => {
       {/* Bottom Gesture Guide Pill */}
       {isCameraActive && spellPhase === 'idle' && (
         <footer className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex justify-center px-4">
-          <div className="inline-flex items-center gap-2.5 rounded-full border border-cyan-400/30 bg-slate-950/75 px-5 py-2 text-xs text-slate-200 shadow-[0_0_24px_rgba(34,211,238,0.18)] backdrop-blur-md sm:text-sm">
-            <Sparkles className="h-4 w-4 shrink-0 text-cyan-300" />
+          <div className="inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-full border border-cyan-400/30 bg-slate-950/75 px-5 py-2 text-xs text-slate-200 shadow-[0_0_24px_rgba(34,211,238,0.18)] backdrop-blur-md sm:text-sm">
+            <span className="inline-flex items-center gap-1.5">
+              <Sparkles className="h-4 w-4 shrink-0 text-cyan-300" />
+              <strong className="text-cyan-300">3 Jari:</strong> MagangHub Batch 3
+            </span>
+            <span className="text-slate-600">•</span>
             <span>
-              Jurus Utama: Tunjukkan{' '}
-              <strong className="text-cyan-300">3 Jari</strong> (Telunjuk, Tengah, Manis
-              terbuka • Ibu Jari & Kelingking dilipat)
+              <strong className="text-purple-300">2 Jari Kelingking:</strong> Perkenalan Dafa
             </span>
           </div>
         </footer>

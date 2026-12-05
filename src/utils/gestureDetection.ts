@@ -36,6 +36,14 @@ export type GesturePhaseStatus =
   | 'gesture_recognized'
   | 'magic_activated';
 
+export type SpellType = 'maganghub' | 'dafa_intro';
+
+export interface TwoPinkyRecognitionResult {
+  isTwoPinkyGesture: boolean;
+  confidence: number;
+  palmCenter: Point3D;
+}
+
 const WRIST = 0;
 const THUMB_CMC = 1;
 const THUMB_MCP = 2;
@@ -302,6 +310,72 @@ export function recognizeThreeFingerGesture(
     fingerStates,
     extendedCount,
     handInfo,
+  };
+}
+
+/**
+ * Recognizes the "2 jari kelingking" gesture:
+ * - Two hands visible, each extending its pinky finger (with index/middle/ring folded), OR
+ * - Single hand extending 2 fingers where one of them is the pinky (e.g. pinky + index or pinky + thumb).
+ */
+export function recognizeTwoPinkyGesture(
+  handsLandmarks: Point3D[][],
+  handednessList: HandednessLabel[] = []
+): TwoPinkyRecognitionResult {
+  if (!handsLandmarks || handsLandmarks.length === 0) {
+    return {
+      isTwoPinkyGesture: false,
+      confidence: 0,
+      palmCenter: { x: 0.5, y: 0.5, z: 0 },
+    };
+  }
+
+  // Case 1: Two hands, both showing pinky finger extended
+  if (handsLandmarks.length >= 2) {
+    const h1 = detectHand(handsLandmarks[0]);
+    const h2 = detectHand(handsLandmarks[1]);
+    if (h1.detected && h2.detected) {
+      const f1 = detectFingerStates(handsLandmarks[0], handednessList[0] ?? 'Unknown');
+      const f2 = detectFingerStates(handsLandmarks[1], handednessList[1] ?? 'Unknown');
+      const c1 = countExtendedFingers(f1);
+      const c2 = countExtendedFingers(f2);
+
+      const h1PinkyOnly = f1.pinky && !f1.index && !f1.middle && !f1.ring && c1 <= 2;
+      const h2PinkyOnly = f2.pinky && !f2.index && !f2.middle && !f2.ring && c2 <= 2;
+
+      if (h1PinkyOnly && h2PinkyOnly) {
+        return {
+          isTwoPinkyGesture: true,
+          confidence: 1.0,
+          palmCenter: {
+            x: (h1.palmCenter.x + h2.palmCenter.x) / 2,
+            y: (h1.palmCenter.y + h2.palmCenter.y) / 2,
+            z: (h1.palmCenter.z + h2.palmCenter.z) / 2,
+          },
+        };
+      }
+    }
+  }
+
+  // Case 2: Single hand with 2 fingers extended including pinky
+  for (let i = 0; i < handsLandmarks.length; i++) {
+    const info = detectHand(handsLandmarks[i]);
+    if (!info.detected || !info.facingCamera) continue;
+    const states = detectFingerStates(handsLandmarks[i], handednessList[i] ?? 'Unknown');
+    const count = countExtendedFingers(states);
+    if (count === 2 && states.pinky) {
+      return {
+        isTwoPinkyGesture: true,
+        confidence: 0.9,
+        palmCenter: info.palmCenter,
+      };
+    }
+  }
+
+  return {
+    isTwoPinkyGesture: false,
+    confidence: 0,
+    palmCenter: { x: 0.5, y: 0.5, z: 0 },
   };
 }
 

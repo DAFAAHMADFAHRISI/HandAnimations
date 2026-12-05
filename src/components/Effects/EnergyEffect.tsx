@@ -8,7 +8,7 @@ import {
   generateLightningPoints,
   type SpellPhase,
 } from '../../utils/animationUtils';
-import type { Point3D } from '../../utils/gestureDetection';
+import type { Point3D, SpellType } from '../../utils/gestureDetection';
 import { drawHandLandmarksOverlay } from '../Gesture/HandTracker';
 import { drawMagicCircle } from './MagicCircle';
 import { ParticleSystemEngine } from './ParticleSystem';
@@ -18,6 +18,7 @@ interface EnergyEffectProps {
   spellStartTimeRef: React.MutableRefObject<number | null>;
   spellOriginRef: React.MutableRefObject<Point3D>;
   isSpellActiveRef: React.MutableRefObject<boolean>;
+  activeSpellType: SpellType;
   onPhaseChange?: (phase: SpellPhase) => void;
   onSpellComplete?: () => void;
   onAudioCue?: (cue: 'charging' | 'explosion' | 'lightning' | 'chord') => void;
@@ -57,6 +58,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
   spellStartTimeRef,
   spellOriginRef,
   isSpellActiveRef,
+  activeSpellType,
   onPhaseChange,
   onSpellComplete,
   onAudioCue,
@@ -361,7 +363,9 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
                     '0 0 14px rgba(34, 211, 238, 0.9), 0 0 32px rgba(168, 85, 247, 0.75)',
                 }}
               >
-                Halo saya anak magangHub Batch 3
+                {activeSpellType === 'dafa_intro'
+                  ? 'Halo Perkenalkan saya'
+                  : 'Halo saya anak magangHub Batch 3'}
               </h1>
 
               <div className="mt-4 flex items-center justify-center gap-3">
@@ -372,7 +376,9 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
                     filter: 'drop-shadow(0 0 12px rgba(34, 211, 238, 0.8))',
                   }}
                 >
-                  BPN/ATR kab sampang
+                  {activeSpellType === 'dafa_intro'
+                    ? 'Dafa Ahmad Fahrisi'
+                    : 'BPN/ATR kab sampang'}
                 </p>
                 <span className="h-[2px] w-10 bg-gradient-to-l from-transparent to-purple-400 sm:w-20" />
               </div>

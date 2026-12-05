@@ -51,7 +51,10 @@ export const WebcamView: React.FC<WebcamViewProps> = ({
       {!isCameraActive && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center">
           <div className="relative mb-6 flex h-24 w-24 items-center justify-center rounded-full border border-cyan-400/40 bg-slate-900/70 shadow-[0_0_40px_rgba(34,211,238,0.25)] backdrop-blur-md">
-            <div className="absolute inset-0 animate-ping rounded-full border border-purple-500/30" />
+            <div
+              className="absolute inset-0 animate-ping rounded-full border border-purple-500/35"
+              style={{ animationDuration: '3s' }}
+            />
             {cameraError ? (
               <CameraOff className="h-10 w-10 text-rose-400" />
             ) : (
@@ -63,10 +66,11 @@ export const WebcamView: React.FC<WebcamViewProps> = ({
             ARCANE GESTURE ARENA
           </h2>
           <p className="mb-6 max-w-md text-sm text-slate-300 sm:text-base">
-            Aktifkan webcam lalu tunjukkan{' '}
-            <span className="font-semibold text-cyan-300">3 jari (telunjuk, tengah, manis)</span>{' '}
-            menghadap kamera untuk melepaskan jurus{' '}
-            <span className="font-semibold text-purple-300">MAGANGHUB BATCH 3</span>.
+            Perkenalan menggunakan jari kepada anggota peserta{' '}
+            <span className="font-semibold text-cyan-300">
+              MagangHub Batch 3 Kab. Sampang
+            </span>
+            .
           </p>
 
           {cameraError && (

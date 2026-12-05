@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, KeyRound } from 'lucide-react';
+import { ChevronDown, KeyRound } from 'lucide-react';
 import { WebcamView } from '../components/Webcam/WebcamView';
 import { HandTracker } from '../components/Gesture/HandTracker';
 import { EnergyEffect } from '../components/Effects/EnergyEffect';
@@ -99,7 +99,7 @@ export const MagicArena: React.FC = () => {
       const textToSpeak =
         activeSpellTypeRef.current === 'dafa_intro'
           ? 'Halo, perkenalkan saya Dafa Ahmad Fahrisi'
-          : 'Halo, saya anak MagangHub Batch 3 BPN ATR Kabupaten Sampang';
+          : 'Halo, saya anak MagangHub Batch 3 ATR BPN Kabupaten Sampang';
 
       const started = soundEngine.speakText(textToSpeak, () => {
         if (isSpellActiveRef.current && fadeStartTimeRef.current === null) {
@@ -194,7 +194,7 @@ export const MagicArena: React.FC = () => {
                   <span className="shrink-0 rounded bg-cyan-500/20 px-1.5 py-0.5 font-semibold text-cyan-300">
                     3 Jari
                   </span>
-                  <span className="text-slate-300">= MagangHub Batch 3 (BPN/ATR)</span>
+                  <span className="text-slate-300">= MagangHub Batch 3 (ATR/BPN)</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="shrink-0 rounded bg-purple-500/20 px-1.5 py-0.5 font-semibold text-purple-300">
@@ -208,11 +208,11 @@ export const MagicArena: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsPasswordOpen(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-slate-950/75 px-3.5 py-2 text-xs font-semibold tracking-wider text-cyan-200 shadow-[0_0_20px_rgba(34,211,238,0.18)] backdrop-blur-md transition-all hover:border-cyan-300 hover:bg-slate-900/90"
+              title="Password Gesture"
+              aria-label="Password Gesture"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-cyan-400/35 bg-slate-950/75 text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.18)] backdrop-blur-md transition-all hover:scale-105 hover:border-cyan-300 hover:bg-slate-900/90"
             >
-              <KeyRound className="h-3.5 w-3.5 text-cyan-300" />
-              <span className="font-display text-[11px] uppercase">Password Gesture</span>
-              <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
+              <KeyRound className="h-4 w-4" />
             </button>
           )}
         </aside>

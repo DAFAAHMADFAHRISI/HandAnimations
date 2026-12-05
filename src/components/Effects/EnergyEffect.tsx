@@ -380,7 +380,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
                 >
                   {activeSpellType === 'dafa_intro'
                     ? 'Dafa Ahmad Fahrisi'
-                    : 'BPN/ATR kab sampang'}
+                    : 'ATR/BPN Kab. Sampang'}
                 </p>
                 <span className="h-[2px] w-10 bg-gradient-to-l from-transparent to-purple-400 sm:w-20" />
               </div>

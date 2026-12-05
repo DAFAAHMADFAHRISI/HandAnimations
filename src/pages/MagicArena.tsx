@@ -13,6 +13,8 @@ import { soundEngine } from '../utils/soundEffects';
 export const MagicArena: React.FC = () => {
   const isSpellActiveRef = useRef(false);
   const spellStartTimeRef = useRef<number | null>(null);
+  const fadeStartTimeRef = useRef<number | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
   const spellOriginRef = useRef<Point3D>({ x: 0.5, y: 0.5, z: 0 });
 
   const [spellPhase, setSpellPhase] = useState<SpellPhase>('idle');
@@ -23,10 +25,15 @@ export const MagicArena: React.FC = () => {
 
   const handleSpellTrigger = useCallback((spellType: SpellType, palmCenter: Point3D) => {
     if (isSpellActiveRef.current) return;
+    if (fallbackTimerRef.current !== null) {
+      window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
     isSpellActiveRef.current = true;
     activeSpellTypeRef.current = spellType;
     setActiveSpellType(spellType);
     spellOriginRef.current = palmCenter;
+    fadeStartTimeRef.current = null;
     spellStartTimeRef.current = performance.now();
     soundEngine.playActivation();
   }, []);
@@ -63,14 +70,23 @@ export const MagicArena: React.FC = () => {
   }, []);
 
   const handleResetAnimation = useCallback(() => {
+    if (fallbackTimerRef.current !== null) {
+      window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
     isSpellActiveRef.current = false;
     spellStartTimeRef.current = null;
+    fadeStartTimeRef.current = null;
     setSpellPhase('idle');
     soundEngine.stopSpeech();
     resetGestureDetector();
   }, [resetGestureDetector]);
 
   const handleSpellComplete = useCallback(() => {
+    if (fallbackTimerRef.current !== null) {
+      window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
     setSpellPhase('idle');
   }, []);
 
@@ -84,7 +100,21 @@ export const MagicArena: React.FC = () => {
         activeSpellTypeRef.current === 'dafa_intro'
           ? 'Halo, perkenalkan saya Dafa Ahmad Fahrisi'
           : 'Halo, saya anak MagangHub Batch 3 BPN ATR Kabupaten Sampang';
-      soundEngine.speakText(textToSpeak);
+
+      const started = soundEngine.speakText(textToSpeak, () => {
+        if (isSpellActiveRef.current && fadeStartTimeRef.current === null) {
+          fadeStartTimeRef.current = performance.now();
+        }
+      });
+
+      if (!started) {
+        const readDurationMs = Math.max(3000, textToSpeak.length * 95);
+        fallbackTimerRef.current = window.setTimeout(() => {
+          if (isSpellActiveRef.current && fadeStartTimeRef.current === null) {
+            fadeStartTimeRef.current = performance.now();
+          }
+        }, readDurationMs);
+      }
     }
   }, []);
 
@@ -105,6 +135,7 @@ export const MagicArena: React.FC = () => {
       <EnergyEffect
         liveDataRef={liveDataRef}
         spellStartTimeRef={spellStartTimeRef}
+        fadeStartTimeRef={fadeStartTimeRef}
         spellOriginRef={spellOriginRef}
         isSpellActiveRef={isSpellActiveRef}
         activeSpellType={activeSpellType}

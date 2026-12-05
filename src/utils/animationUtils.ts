@@ -17,15 +17,14 @@ export interface SpellTimelineState {
   flashAlpha: number;
 }
 
-// Total spell duration: 7.0 seconds with long readable text reveal
-export const SPELL_DURATION_MS = 7000;
+// Intro phases before text reveal, plus dynamic speech-synced fade out
+export const FADE_OUT_DURATION_MS = 850;
+export const MAX_REVEAL_HOLD_MS = 30000;
 
 export const PHASE_WINDOWS = {
   phase1: { start: 0, end: 400 },       // Hand Detection & aura ignition
   phase2: { start: 400, end: 1050 },    // Energy Charging & rotating magic circle
   phase3: { start: 1050, end: 1450 },   // Magic Explosion, shockwave, flash
-  phase4: { start: 1450, end: 6000 },   // Text Reveal (stays visible ~4.5s)
-  phase5: { start: 6000, end: 7000 },   // Final Effect & fade out
 } as const;
 
 export const MAGIC_COLORS = {
@@ -78,14 +77,18 @@ export function easeOutBack(t: number): number {
 
 /**
  * Computes the current spell phase, normalized phase progress, screen shake, and flash alpha.
+ * Phase 4 stays active until fadeElapsedMs >= 0 (triggered when TTS finishes speaking).
  */
-export function evaluateSpellTimeline(elapsedMs: number): SpellTimelineState {
-  if (elapsedMs < 0 || elapsedMs >= SPELL_DURATION_MS) {
+export function evaluateSpellTimeline(
+  elapsedMs: number,
+  fadeElapsedMs: number = -1
+): SpellTimelineState {
+  if (elapsedMs < 0 || (fadeElapsedMs >= FADE_OUT_DURATION_MS) || elapsedMs >= MAX_REVEAL_HOLD_MS) {
     return {
       active: false,
       phase: 'idle',
       elapsedMs: 0,
-      totalDurationMs: SPELL_DURATION_MS,
+      totalDurationMs: 0,
       progress: 0,
       phaseProgress: 0,
       shakeIntensity: 0,
@@ -93,13 +96,16 @@ export function evaluateSpellTimeline(elapsedMs: number): SpellTimelineState {
     };
   }
 
-  const progress = elapsedMs / SPELL_DURATION_MS;
   let phase: SpellPhase = 'phase1_detection';
   let phaseProgress = 0;
   let shakeIntensity = 0;
   let flashAlpha = 0;
 
-  if (elapsedMs < PHASE_WINDOWS.phase1.end) {
+  if (fadeElapsedMs >= 0) {
+    phase = 'phase5_final';
+    phaseProgress = clamp(fadeElapsedMs / FADE_OUT_DURATION_MS, 0, 1);
+    shakeIntensity = 0;
+  } else if (elapsedMs < PHASE_WINDOWS.phase1.end) {
     phase = 'phase1_detection';
     phaseProgress = elapsedMs / PHASE_WINDOWS.phase1.end;
     shakeIntensity = 0.5 * phaseProgress;
@@ -108,27 +114,17 @@ export function evaluateSpellTimeline(elapsedMs: number): SpellTimelineState {
     phaseProgress =
       (elapsedMs - PHASE_WINDOWS.phase2.start) /
       (PHASE_WINDOWS.phase2.end - PHASE_WINDOWS.phase2.start);
-    // Gentle escalating vibration during energy charging
     shakeIntensity = 1.5 + phaseProgress * 4.5;
   } else if (elapsedMs < PHASE_WINDOWS.phase3.end) {
     phase = 'phase3_explosion';
     phaseProgress =
       (elapsedMs - PHASE_WINDOWS.phase3.start) /
       (PHASE_WINDOWS.phase3.end - PHASE_WINDOWS.phase3.start);
-    // Sharp initial explosion shockwave & flash that decays smoothly
     shakeIntensity = 14 * (1 - easeOutCubic(phaseProgress));
     flashAlpha = phaseProgress < 0.25 ? (1 - phaseProgress / 0.25) * 0.72 : 0;
-  } else if (elapsedMs < PHASE_WINDOWS.phase4.end) {
-    phase = 'phase4_reveal';
-    phaseProgress =
-      (elapsedMs - PHASE_WINDOWS.phase4.start) /
-      (PHASE_WINDOWS.phase4.end - PHASE_WINDOWS.phase4.start);
-    shakeIntensity = phaseProgress < 0.35 ? 3 * (1 - phaseProgress / 0.35) : 0;
   } else {
-    phase = 'phase5_final';
-    phaseProgress =
-      (elapsedMs - PHASE_WINDOWS.phase5.start) /
-      (PHASE_WINDOWS.phase5.end - PHASE_WINDOWS.phase5.start);
+    phase = 'phase4_reveal';
+    phaseProgress = Math.min(1, (elapsedMs - PHASE_WINDOWS.phase3.end) / 1000);
     shakeIntensity = 0;
   }
 
@@ -136,8 +132,8 @@ export function evaluateSpellTimeline(elapsedMs: number): SpellTimelineState {
     active: true,
     phase,
     elapsedMs,
-    totalDurationMs: SPELL_DURATION_MS,
-    progress,
+    totalDurationMs: 0,
+    progress: phaseProgress,
     phaseProgress,
     shakeIntensity,
     flashAlpha,

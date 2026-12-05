@@ -52,7 +52,7 @@ export function useHandTracking({
   const threeFingerDetectorRef = useRef(
     new GestureStabilityDetector({
       holdDurationMs: 360,
-      cooldownMs: 7100,
+      cooldownMs: 1800,
       gracePeriodMs: 160,
     })
   );
@@ -60,7 +60,7 @@ export function useHandTracking({
   const twoPinkyDetectorRef = useRef(
     new GestureStabilityDetector({
       holdDurationMs: 360,
-      cooldownMs: 7100,
+      cooldownMs: 1800,
       gracePeriodMs: 160,
     })
   );

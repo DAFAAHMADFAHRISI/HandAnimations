@@ -5,6 +5,7 @@
 class MagicSoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
+  private activeUtterance: SpeechSynthesisUtterance | null = null;
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
@@ -202,10 +203,11 @@ class MagicSoundEngine {
 
   /**
    * Speaks the revealed text aloud using the browser's Web Speech API (id-ID).
+   * Calls onEnd when speaking finishes. Returns true if speech started.
    */
-  public speakText(text: string): void {
+  public speakText(text: string, onEnd?: () => void): boolean {
     if (!this.enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      return;
+      return false;
     }
     try {
       const synth = window.speechSynthesis;
@@ -217,19 +219,38 @@ class MagicSoundEngine {
       utterance.pitch = 1.04;
       utterance.volume = 1;
 
+      let finished = false;
+      const handleFinish = () => {
+        if (finished) return;
+        finished = true;
+        this.activeUtterance = null;
+        onEnd?.();
+      };
+
+      utterance.onend = handleFinish;
+      utterance.onerror = handleFinish;
+
       const voices = synth.getVoices();
       const idVoice = voices.find((v) => v.lang.toLowerCase().startsWith('id'));
       if (idVoice) {
         utterance.voice = idVoice;
       }
 
+      this.activeUtterance = utterance;
       synth.speak(utterance);
+      return true;
     } catch {
-      // Ignore TTS errors if blocked by browser autoplay policy
+      this.activeUtterance = null;
+      return false;
     }
   }
 
   public stopSpeech(): void {
+    if (this.activeUtterance) {
+      this.activeUtterance.onend = null;
+      this.activeUtterance.onerror = null;
+      this.activeUtterance = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }

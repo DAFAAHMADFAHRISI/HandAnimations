@@ -16,6 +16,7 @@ import { ParticleSystemEngine } from './ParticleSystem';
 interface EnergyEffectProps {
   liveDataRef: React.MutableRefObject<LiveTrackingRefData>;
   spellStartTimeRef: React.MutableRefObject<number | null>;
+  fadeStartTimeRef: React.MutableRefObject<number | null>;
   spellOriginRef: React.MutableRefObject<Point3D>;
   isSpellActiveRef: React.MutableRefObject<boolean>;
   activeSpellType: SpellType;
@@ -56,6 +57,7 @@ function drawLightningBolt(
 export const EnergyEffect: React.FC<EnergyEffectProps> = ({
   liveDataRef,
   spellStartTimeRef,
+  fadeStartTimeRef,
   spellOriginRef,
   isSpellActiveRef,
   activeSpellType,
@@ -123,13 +125,16 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
       const engine = particleEngineRef.current;
 
       const startTime = spellStartTimeRef.current;
+      const fadeStart = fadeStartTimeRef.current;
+      const fadeElapsed = fadeStart !== null ? now - fadeStart : -1;
       const spell =
         startTime !== null
-          ? evaluateSpellTimeline(now - startTime)
+          ? evaluateSpellTimeline(now - startTime, fadeElapsed)
           : evaluateSpellTimeline(-1);
 
       if (startTime !== null && !spell.active) {
         spellStartTimeRef.current = null;
+        fadeStartTimeRef.current = null;
         isSpellActiveRef.current = false;
         explosionTriggered = false;
         chargingAudioTriggered = false;
@@ -314,7 +319,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
       window.removeEventListener('resize', resizeCanvas);
       particleEngineRef.current.clear();
     };
-  }, [liveDataRef, spellStartTimeRef, spellOriginRef, isSpellActiveRef]);
+  }, [liveDataRef, spellStartTimeRef, fadeStartTimeRef, spellOriginRef, isSpellActiveRef]);
 
   return (
     <div ref={stageRef} className="pointer-events-none absolute inset-0 z-10 overflow-hidden">

@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    font-family: 'Rajdhani', system-ui, -apple-system, sans-serif;
+    color-scheme: dark;
+  }
+}
+
+.font-display {
+  font-family: 'Orbitron', sans-serif;
+}
+
+@keyframes scanline {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100vh);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.6;
+    filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.7));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 28px rgba(168, 85, 247, 0.95));
+  }
+}
+
+@keyframes energy-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-24deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(240%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes float-arcane {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-scanline {
+  animation: scanline 6s linear infinite;
+}
+
+.animate-energy-sweep {
+  animation: energy-sweep 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-float-arcane {
+  animation: float-arcane 3s ease-in-out infinite;
+}

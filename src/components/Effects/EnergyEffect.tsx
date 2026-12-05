@@ -286,20 +286,6 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
             }
           }
 
-          const circleAlpha =
-            spell.phase === 'phase4_reveal'
-              ? 0.7
-              : Math.max(0, 0.7 * (1 - spell.phaseProgress));
-
-          const baseRadius = Math.min(width, height) * 0.3;
-          drawMagicCircle(ctx, {
-            x: cx,
-            y: cy,
-            radius: baseRadius,
-            rotation: timeSec * 0.65,
-            alpha: circleAlpha,
-          });
-
           if (Math.random() < 0.3) {
             engine.spawnAmbientEmbers(width, height, 1);
           }
@@ -353,6 +339,17 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
             }}
             className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
           >
+            {/* Logo MagangHub di belakang tulisan */}
+            <img
+              src="/maganghub-logo.png"
+              alt="MagangHub Emblem"
+              className="pointer-events-none absolute h-64 w-64 object-contain opacity-85 sm:h-80 sm:w-80 md:h-96 md:w-96"
+              style={{
+                filter:
+                  'drop-shadow(0 0 28px rgba(34, 211, 238, 0.75)) drop-shadow(0 0 60px rgba(59, 130, 246, 0.55))',
+              }}
+            />
+
             <div className="animate-float-arcane relative max-w-4xl rounded-3xl border border-cyan-400/35 bg-slate-950/60 px-6 py-8 shadow-[0_0_50px_rgba(34,211,238,0.28)] backdrop-blur-md sm:px-12 sm:py-10">
               <div className="animate-energy-sweep pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-transparent via-white/40 to-transparent blur-sm" />
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 import { WebcamView } from '../components/Webcam/WebcamView';
 import { HandTracker } from '../components/Gesture/HandTracker';
 import { EnergyEffect } from '../components/Effects/EnergyEffect';
@@ -129,19 +129,32 @@ export const MagicArena: React.FC = () => {
       </header>
 
       {/* Bottom Gesture Guide Pill */}
-      {isCameraActive && spellPhase === 'idle' && (
-        <footer className="pointer-events-none absolute inset-x-0 bottom-5 z-30 flex justify-center px-4">
-          <div className="inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-full border border-cyan-400/30 bg-slate-950/75 px-5 py-2 text-xs text-slate-200 shadow-[0_0_24px_rgba(34,211,238,0.18)] backdrop-blur-md sm:text-sm">
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4 shrink-0 text-cyan-300" />
-              <strong className="text-cyan-300">3 Jari:</strong> MagangHub Batch 3
-            </span>
-            <span className="text-slate-600">•</span>
-            <span>
-              <strong className="text-purple-300">2 Jari Kelingking:</strong> Perkenalan Dafa
-            </span>
+      {/* Bottom-Left Gesture Password Panel */}
+      {isCameraActive && (
+        <aside className="pointer-events-none absolute bottom-4 left-4 z-30 max-w-xs sm:bottom-6 sm:left-6">
+          <div className="rounded-2xl border border-cyan-400/30 bg-slate-950/75 p-3.5 text-xs text-slate-200 shadow-[0_0_24px_rgba(34,211,238,0.18)] backdrop-blur-md">
+            <div className="mb-2 flex items-center gap-2 border-b border-slate-800 pb-1.5">
+              <KeyRound className="h-3.5 w-3.5 text-cyan-300" />
+              <span className="font-display text-[11px] font-bold tracking-wider text-cyan-300 uppercase">
+                Password Gesture
+              </span>
+            </div>
+            <ul className="space-y-1.5 text-[11px] sm:text-xs">
+              <li className="flex items-start gap-2">
+                <span className="shrink-0 rounded bg-cyan-500/20 px-1.5 py-0.5 font-semibold text-cyan-300">
+                  3 Jari
+                </span>
+                <span className="text-slate-300">= MagangHub Batch 3 (BPN/ATR)</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="shrink-0 rounded bg-purple-500/20 px-1.5 py-0.5 font-semibold text-purple-300">
+                  2 Kelingking
+                </span>
+                <span className="text-slate-300">= Dafa Ahmad Fahrisi</span>
+              </li>
+            </ul>
           </div>
-        </footer>
+        </aside>
       )}
     </main>
   );

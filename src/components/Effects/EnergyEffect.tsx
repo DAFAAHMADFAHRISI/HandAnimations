@@ -350,7 +350,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
               }}
             />
 
-            <div className="animate-float-arcane relative max-w-4xl rounded-3xl border border-cyan-400/35 bg-slate-950/60 px-6 py-8 shadow-[0_0_50px_rgba(34,211,238,0.28)] backdrop-blur-md sm:px-12 sm:py-10">
+            <div className="animate-float-arcane relative max-w-4xl px-6 py-6 sm:px-10">
               <div className="animate-energy-sweep pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-transparent via-white/40 to-transparent blur-sm" />
 
               <h1

@@ -8,6 +8,9 @@ class MagicSoundEngine {
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+    if (!enabled) {
+      this.stopSpeech();
+    }
   }
 
   public isEnabled(): boolean {
@@ -195,6 +198,41 @@ class MagicSoundEngine {
       osc.start(now);
       osc.stop(now + 1.65);
     });
+  }
+
+  /**
+   * Speaks the revealed text aloud using the browser's Web Speech API (id-ID).
+   */
+  public speakText(text: string): void {
+    if (!this.enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      return;
+    }
+    try {
+      const synth = window.speechSynthesis;
+      synth.cancel();
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'id-ID';
+      utterance.rate = 0.96;
+      utterance.pitch = 1.04;
+      utterance.volume = 1;
+
+      const voices = synth.getVoices();
+      const idVoice = voices.find((v) => v.lang.toLowerCase().startsWith('id'));
+      if (idVoice) {
+        utterance.voice = idVoice;
+      }
+
+      synth.speak(utterance);
+    } catch {
+      // Ignore TTS errors if blocked by browser autoplay policy
+    }
+  }
+
+  public stopSpeech(): void {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
   }
 }
 

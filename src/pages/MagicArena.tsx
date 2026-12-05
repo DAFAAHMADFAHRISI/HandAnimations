@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyRound } from 'lucide-react';
+import { ChevronDown, ChevronUp, KeyRound } from 'lucide-react';
 import { WebcamView } from '../components/Webcam/WebcamView';
 import { HandTracker } from '../components/Gesture/HandTracker';
 import { EnergyEffect } from '../components/Effects/EnergyEffect';
@@ -17,11 +17,14 @@ export const MagicArena: React.FC = () => {
 
   const [spellPhase, setSpellPhase] = useState<SpellPhase>('idle');
   const [activeSpellType, setActiveSpellType] = useState<SpellType>('maganghub');
+  const activeSpellTypeRef = useRef<SpellType>('maganghub');
   const [isSoundEnabled, setIsSoundEnabled] = useState(true);
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
 
   const handleSpellTrigger = useCallback((spellType: SpellType, palmCenter: Point3D) => {
     if (isSpellActiveRef.current) return;
     isSpellActiveRef.current = true;
+    activeSpellTypeRef.current = spellType;
     setActiveSpellType(spellType);
     spellOriginRef.current = palmCenter;
     spellStartTimeRef.current = performance.now();
@@ -63,6 +66,7 @@ export const MagicArena: React.FC = () => {
     isSpellActiveRef.current = false;
     spellStartTimeRef.current = null;
     setSpellPhase('idle');
+    soundEngine.stopSpeech();
     resetGestureDetector();
   }, [resetGestureDetector]);
 
@@ -74,7 +78,14 @@ export const MagicArena: React.FC = () => {
     if (cue === 'charging') soundEngine.playEnergyCharging();
     else if (cue === 'explosion') soundEngine.playExplosion();
     else if (cue === 'lightning') soundEngine.playLightning();
-    else if (cue === 'chord') soundEngine.playMagicChord();
+    else if (cue === 'chord') {
+      soundEngine.playMagicChord();
+      const textToSpeak =
+        activeSpellTypeRef.current === 'dafa_intro'
+          ? 'Halo, perkenalkan saya Dafa Ahmad Fahrisi'
+          : 'Halo, saya anak MagangHub Batch 3 BPN ATR Kabupaten Sampang';
+      soundEngine.speakText(textToSpeak);
+    }
   }, []);
 
   const displayStatus = spellPhase !== 'idle' ? 'magic_activated' : status;
@@ -129,31 +140,50 @@ export const MagicArena: React.FC = () => {
       </header>
 
       {/* Bottom Gesture Guide Pill */}
-      {/* Bottom-Left Gesture Password Panel */}
+      {/* Bottom-Left Collapsible Gesture Password Panel */}
       {isCameraActive && (
-        <aside className="pointer-events-none absolute bottom-4 left-4 z-30 max-w-xs sm:bottom-6 sm:left-6">
-          <div className="rounded-2xl border border-cyan-400/30 bg-slate-950/75 p-3.5 text-xs text-slate-200 shadow-[0_0_24px_rgba(34,211,238,0.18)] backdrop-blur-md">
-            <div className="mb-2 flex items-center gap-2 border-b border-slate-800 pb-1.5">
-              <KeyRound className="h-3.5 w-3.5 text-cyan-300" />
-              <span className="font-display text-[11px] font-bold tracking-wider text-cyan-300 uppercase">
-                Password Gesture
-              </span>
+        <aside className="pointer-events-auto absolute bottom-4 left-4 z-30 max-w-xs sm:bottom-6 sm:left-6">
+          {isPasswordOpen ? (
+            <div className="rounded-2xl border border-cyan-400/30 bg-slate-950/80 p-3.5 text-xs text-slate-200 shadow-[0_0_24px_rgba(34,211,238,0.18)] backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => setIsPasswordOpen(false)}
+                className="mb-2 flex w-full items-center justify-between gap-3 border-b border-slate-800 pb-1.5 text-left"
+              >
+                <span className="flex items-center gap-2">
+                  <KeyRound className="h-3.5 w-3.5 text-cyan-300" />
+                  <span className="font-display text-[11px] font-bold tracking-wider text-cyan-300 uppercase">
+                    Password Gesture
+                  </span>
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+              <ul className="space-y-1.5 text-[11px] sm:text-xs">
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 rounded bg-cyan-500/20 px-1.5 py-0.5 font-semibold text-cyan-300">
+                    3 Jari
+                  </span>
+                  <span className="text-slate-300">= MagangHub Batch 3 (BPN/ATR)</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="shrink-0 rounded bg-purple-500/20 px-1.5 py-0.5 font-semibold text-purple-300">
+                    2 Kelingking
+                  </span>
+                  <span className="text-slate-300">= Dafa Ahmad Fahrisi</span>
+                </li>
+              </ul>
             </div>
-            <ul className="space-y-1.5 text-[11px] sm:text-xs">
-              <li className="flex items-start gap-2">
-                <span className="shrink-0 rounded bg-cyan-500/20 px-1.5 py-0.5 font-semibold text-cyan-300">
-                  3 Jari
-                </span>
-                <span className="text-slate-300">= MagangHub Batch 3 (BPN/ATR)</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="shrink-0 rounded bg-purple-500/20 px-1.5 py-0.5 font-semibold text-purple-300">
-                  2 Kelingking
-                </span>
-                <span className="text-slate-300">= Dafa Ahmad Fahrisi</span>
-              </li>
-            </ul>
-          </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsPasswordOpen(true)}
+              className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-slate-950/75 px-3.5 py-2 text-xs font-semibold tracking-wider text-cyan-200 shadow-[0_0_20px_rgba(34,211,238,0.18)] backdrop-blur-md transition-all hover:border-cyan-300 hover:bg-slate-900/90"
+            >
+              <KeyRound className="h-3.5 w-3.5 text-cyan-300" />
+              <span className="font-display text-[11px] uppercase">Password Gesture</span>
+              <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
+            </button>
+          )}
         </aside>
       )}
     </main>

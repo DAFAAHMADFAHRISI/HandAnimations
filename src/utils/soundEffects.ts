@@ -255,6 +255,41 @@ class MagicSoundEngine {
       window.speechSynthesis.cancel();
     }
   }
+
+  /**
+   * Playful synthesized monkey chatter ("oo-oo-aa-aa!") using Web Audio API.
+   */
+  public playMonkeySound(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const calls = [
+      { start: 0.0, f1: 380, f2: 640, dur: 0.16 },
+      { start: 0.2, f1: 420, f2: 720, dur: 0.16 },
+      { start: 0.44, f1: 520, f2: 960, dur: 0.2 },
+      { start: 0.68, f1: 560, f2: 1050, dur: 0.24 },
+    ];
+
+    for (const c of calls) {
+      const t = now + c.start;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(c.f1, t);
+      osc.frequency.exponentialRampToValueAtTime(c.f2, t + c.dur * 0.55);
+      osc.frequency.exponentialRampToValueAtTime(c.f1 * 0.85, t + c.dur);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.22, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + c.dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + c.dur + 0.02);
+    }
+  }
 }
 
 export const soundEngine = new MagicSoundEngine();

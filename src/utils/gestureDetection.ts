@@ -38,7 +38,7 @@ export type GesturePhaseStatus =
 
 export type SpellType = 'maganghub' | 'dafa_intro';
 
-export type LiveEffectType = 'none' | 'rain_cloud' | 'love_spam' | 'disco';
+export type LiveEffectType = 'none' | 'rain_cloud' | 'love_spam' | 'disco' | 'monkey_face';
 
 export interface LiveEffectRecognition {
   effect: LiveEffectType;
@@ -501,6 +501,29 @@ export function recognizeTwoMetalGesture(
 }
 
 /**
+ * Detects a middle-finger-only gesture (middle extended, index/ring/pinky folded).
+ */
+export function recognizeMiddleFingerGesture(
+  handsLandmarks: Point3D[][],
+  handednessList: HandednessLabel[] = []
+): boolean {
+  if (!handsLandmarks || handsLandmarks.length === 0) return false;
+
+  for (let i = 0; i < handsLandmarks.length; i++) {
+    const lm = handsLandmarks[i];
+    const info = detectHand(lm);
+    if (!info.detected) continue;
+
+    const states = detectFingerStates(lm, handednessList[i] ?? 'Unknown');
+    if (states.middle && !states.index && !states.ring && !states.pinky) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Evaluates which live continuous effect gesture (if any) is currently held.
  */
 export function recognizeLiveEffect(
@@ -518,6 +541,10 @@ export function recognizeLiveEffect(
 
   if (recognizeTwoThumbsDown(handsLandmarks, handednessList)) {
     return { effect: 'rain_cloud', origin: { x: 0.5, y: 0.15, z: 0 } };
+  }
+
+  if (recognizeMiddleFingerGesture(handsLandmarks, handednessList)) {
+    return { effect: 'monkey_face', origin: { x: 0.5, y: 0.36, z: 0 } };
   }
 
   return { effect: 'none', origin: { x: 0.5, y: 0.5, z: 0 } };

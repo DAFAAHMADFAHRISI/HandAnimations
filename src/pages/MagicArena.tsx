@@ -2,18 +2,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, KeyRound } from 'lucide-react';
 import { WebcamView } from '../components/Webcam/WebcamView';
 import { HandTracker } from '../components/Gesture/HandTracker';
-import { EnergyEffect } from '../components/Effects/EnergyEffect';
+import { EnergyEffect, type ActiveLatchedEffect } from '../components/Effects/EnergyEffect';
 import { CameraControls } from '../components/UI/CameraControls';
 import { GestureStatus } from '../components/UI/GestureStatus';
 import { useHandTracking } from '../hooks/useHandTracking';
 import type { SpellPhase } from '../utils/animationUtils';
-import type { Point3D, SpellType } from '../utils/gestureDetection';
+import type { LiveEffectType, Point3D, SpellType } from '../utils/gestureDetection';
 import { soundEngine } from '../utils/soundEffects';
 
 export const MagicArena: React.FC = () => {
   const isSpellActiveRef = useRef(false);
   const spellStartTimeRef = useRef<number | null>(null);
   const fadeStartTimeRef = useRef<number | null>(null);
+  const activeLatchedEffectRef = useRef<ActiveLatchedEffect | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
   const spellOriginRef = useRef<Point3D>({ x: 0.5, y: 0.5, z: 0 });
 
@@ -30,6 +31,7 @@ export const MagicArena: React.FC = () => {
       fallbackTimerRef.current = null;
     }
     isSpellActiveRef.current = true;
+    activeLatchedEffectRef.current = null;
     activeSpellTypeRef.current = spellType;
     setActiveSpellType(spellType);
     spellOriginRef.current = palmCenter;
@@ -37,6 +39,23 @@ export const MagicArena: React.FC = () => {
     spellStartTimeRef.current = performance.now();
     soundEngine.playActivation();
   }, []);
+
+  const handleLiveEffectTrigger = useCallback(
+    (effect: LiveEffectType, origin: Point3D) => {
+      if (isSpellActiveRef.current || effect === 'none') return;
+      activeLatchedEffectRef.current = {
+        effect,
+        origin,
+        startTime: performance.now(),
+      };
+      if (effect === 'monkey_face') {
+        soundEngine.playMonkeySound();
+      } else {
+        soundEngine.playActivation();
+      }
+    },
+    []
+  );
 
   const {
     videoRef,
@@ -53,6 +72,7 @@ export const MagicArena: React.FC = () => {
     resetGestureDetector,
   } = useHandTracking({
     onSpellTrigger: handleSpellTrigger,
+    onLiveEffectTrigger: handleLiveEffectTrigger,
     isSpellActiveRef,
   });
 
@@ -77,6 +97,7 @@ export const MagicArena: React.FC = () => {
     isSpellActiveRef.current = false;
     spellStartTimeRef.current = null;
     fadeStartTimeRef.current = null;
+    activeLatchedEffectRef.current = null;
     setSpellPhase('idle');
     soundEngine.stopSpeech();
     resetGestureDetector();
@@ -136,6 +157,7 @@ export const MagicArena: React.FC = () => {
         liveDataRef={liveDataRef}
         spellStartTimeRef={spellStartTimeRef}
         fadeStartTimeRef={fadeStartTimeRef}
+        activeLatchedEffectRef={activeLatchedEffectRef}
         spellOriginRef={spellOriginRef}
         isSpellActiveRef={isSpellActiveRef}
         activeSpellType={activeSpellType}

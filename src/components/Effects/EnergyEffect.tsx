@@ -8,15 +8,24 @@ import {
   generateLightningPoints,
   type SpellPhase,
 } from '../../utils/animationUtils';
-import type { Point3D, SpellType } from '../../utils/gestureDetection';
+import type { LiveEffectType, Point3D, SpellType } from '../../utils/gestureDetection';
 import { drawHandLandmarksOverlay } from '../Gesture/HandTracker';
 import { drawMagicCircle } from './MagicCircle';
 import { ParticleSystemEngine } from './ParticleSystem';
+
+export interface ActiveLatchedEffect {
+  effect: LiveEffectType;
+  origin: Point3D;
+  startTime: number;
+}
+
+export const LATCHED_EFFECT_DURATION_MS = 10000;
 
 interface EnergyEffectProps {
   liveDataRef: React.MutableRefObject<LiveTrackingRefData>;
   spellStartTimeRef: React.MutableRefObject<number | null>;
   fadeStartTimeRef: React.MutableRefObject<number | null>;
+  activeLatchedEffectRef: React.MutableRefObject<ActiveLatchedEffect | null>;
   spellOriginRef: React.MutableRefObject<Point3D>;
   isSpellActiveRef: React.MutableRefObject<boolean>;
   activeSpellType: SpellType;
@@ -177,10 +186,84 @@ function drawRainClouds(ctx: CanvasRenderingContext2D, width: number, timeSec: n
   ctx.restore();
 }
 
+function drawMonkeyFace(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timeSec: number,
+  alpha = 1
+) {
+  const cx = width * 0.5;
+  const cy = height * 0.37 + Math.sin(timeSec * 6) * 8;
+  const size = Math.min(width, height) * 0.34;
+  const wobble = Math.sin(timeSec * 5) * 0.08;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.translate(cx, cy);
+  ctx.rotate(wobble);
+
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(side * size * 0.48, -size * 0.05, size * 0.17, 0, Math.PI * 2);
+    ctx.fillStyle = '#78350f';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(side * size * 0.48, -size * 0.05, size * 0.1, 0, Math.PI * 2);
+    ctx.fillStyle = '#fcd34d';
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.46, 0, Math.PI * 2);
+  ctx.fillStyle = '#92400e';
+  ctx.fill();
+
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(side * size * 0.15, -size * 0.1, size * 0.17, 0, Math.PI * 2);
+    ctx.fillStyle = '#fde68a';
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(0, size * 0.16, size * 0.32, size * 0.22, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#fde68a';
+  ctx.fill();
+
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(side * size * 0.15, -size * 0.1, size * 0.06, 0, Math.PI * 2);
+    ctx.fillStyle = '#1e293b';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(side * size * 0.15 - size * 0.02, -size * 0.12, size * 0.02, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
+
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(side * size * 0.06, size * 0.09, size * 0.025, 0, Math.PI * 2);
+    ctx.fillStyle = '#78350f';
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.arc(0, size * 0.14, size * 0.17, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = Math.max(3, size * 0.03);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 export const EnergyEffect: React.FC<EnergyEffectProps> = ({
   liveDataRef,
   spellStartTimeRef,
   fadeStartTimeRef,
+  activeLatchedEffectRef,
   spellOriginRef,
   isSpellActiveRef,
   activeSpellType,
@@ -314,19 +397,31 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
         }
       }
 
-      // Live continuous gesture effects (Disco, Rain Cloud, Love Spam)
-      const liveEff = tracking.liveEffect;
-      if (!spell.active && liveEff.effect !== 'none') {
-        if (liveEff.effect === 'disco') {
-          drawDiscoBackdrop(ctx, width, height, timeSec);
-          engine.spawnDiscoSparkles(width, height, 8);
-        } else if (liveEff.effect === 'rain_cloud') {
-          drawRainClouds(ctx, width, timeSec);
-          engine.spawnRain(width, 14);
-        } else if (liveEff.effect === 'love_spam') {
-          const hx = (1 - liveEff.origin.x) * width;
-          const hy = liveEff.origin.y * height;
-          engine.spawnHearts(hx, hy, 10);
+      // Latched 10-second effects unlocked by gesture codes (Disco, Rain Cloud, Love Spam, Monkey Face)
+      const latched = activeLatchedEffectRef.current;
+      if (!spell.active && latched) {
+        const latchedElapsed = now - latched.startTime;
+        if (latchedElapsed >= LATCHED_EFFECT_DURATION_MS) {
+          activeLatchedEffectRef.current = null;
+        } else {
+          const fadeAlpha =
+            latchedElapsed > LATCHED_EFFECT_DURATION_MS - 800
+              ? (LATCHED_EFFECT_DURATION_MS - latchedElapsed) / 800
+              : 1;
+
+          if (latched.effect === 'disco') {
+            drawDiscoBackdrop(ctx, width, height, timeSec);
+            engine.spawnDiscoSparkles(width, height, 8);
+          } else if (latched.effect === 'rain_cloud') {
+            drawRainClouds(ctx, width, timeSec);
+            engine.spawnRain(width, 14);
+          } else if (latched.effect === 'love_spam') {
+            const hx = (1 - latched.origin.x) * width;
+            const hy = latched.origin.y * height;
+            engine.spawnHearts(hx, hy, 10);
+          } else if (latched.effect === 'monkey_face') {
+            drawMonkeyFace(ctx, width, height, timeSec, fadeAlpha);
+          }
         }
       }
 
@@ -458,7 +553,14 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
       window.removeEventListener('resize', resizeCanvas);
       particleEngineRef.current.clear();
     };
-  }, [liveDataRef, spellStartTimeRef, fadeStartTimeRef, spellOriginRef, isSpellActiveRef]);
+  }, [
+    liveDataRef,
+    spellStartTimeRef,
+    fadeStartTimeRef,
+    activeLatchedEffectRef,
+    spellOriginRef,
+    isSpellActiveRef,
+  ]);
 
   return (
     <div ref={stageRef} className="pointer-events-none absolute inset-0 z-10 overflow-hidden">

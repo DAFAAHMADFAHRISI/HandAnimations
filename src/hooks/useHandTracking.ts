@@ -9,6 +9,7 @@ import {
   type GesturePhaseStatus,
   type HandednessLabel,
   type LiveEffectRecognition,
+  type LiveEffectType,
   type Point3D,
   type SpellType,
   type ThreeFingerRecognitionResult,
@@ -28,6 +29,7 @@ export interface LiveTrackingRefData {
 
 export interface UseHandTrackingOptions {
   onSpellTrigger?: (spellType: SpellType, palmCenter: Point3D) => void;
+  onLiveEffectTrigger?: (effect: LiveEffectType, origin: Point3D) => void;
   isSpellActiveRef: React.MutableRefObject<boolean>;
 }
 
@@ -44,6 +46,7 @@ const MODEL_URL =
 
 export function useHandTracking({
   onSpellTrigger,
+  onLiveEffectTrigger,
   isSpellActiveRef,
 }: UseHandTrackingOptions) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -68,6 +71,15 @@ export function useHandTracking({
     })
   );
 
+  const liveEffectDetectorRef = useRef(
+    new GestureStabilityDetector({
+      holdDurationMs: 280,
+      cooldownMs: 1500,
+      gracePeriodMs: 140,
+    })
+  );
+  const lastLiveEffectKindRef = useRef<LiveEffectType>('none');
+
   // High-frequency ref data read directly by the 60fps Canvas without React re-renders
   const liveDataRef = useRef<LiveTrackingRefData>({
     landmarks: null,
@@ -90,6 +102,8 @@ export function useHandTracking({
 
   const onTriggerRef = useRef(onSpellTrigger);
   onTriggerRef.current = onSpellTrigger;
+  const onLiveEffectTriggerRef = useRef(onLiveEffectTrigger);
+  onLiveEffectTriggerRef.current = onLiveEffectTrigger;
 
   // Initialize MediaPipe HandLandmarker once (numHands: 2 for 2-pinky detection)
   useEffect(() => {
@@ -194,6 +208,8 @@ export function useHandTracking({
   const resetGestureDetector = useCallback(() => {
     threeFingerDetectorRef.current.reset();
     twoPinkyDetectorRef.current.reset();
+    liveEffectDetectorRef.current.reset();
+    lastLiveEffectKindRef.current = 'none';
   }, []);
 
   const startCamera = useCallback(async () => {
@@ -276,6 +292,19 @@ export function useHandTracking({
             ? { effect: 'none' as const, origin: { x: 0.5, y: 0.5, z: 0 } }
             : recognizeLiveEffect(allLandmarks, handednessList);
 
+          if (
+            liveEffect.effect !== 'none' &&
+            liveEffect.effect !== lastLiveEffectKindRef.current
+          ) {
+            liveEffectDetectorRef.current.reset();
+          }
+          lastLiveEffectKindRef.current = liveEffect.effect;
+
+          const liveStability = liveEffectDetectorRef.current.update(
+            !isSpellActiveRef.current && liveEffect.effect !== 'none',
+            now
+          );
+
           const threeStability = threeFingerDetectorRef.current.update(
             !isSpellActiveRef.current &&
               liveEffect.effect === 'none' &&
@@ -291,7 +320,8 @@ export function useHandTracking({
 
           const stabilityProgress = Math.max(
             threeStability.stabilityProgress,
-            twoPinkyStability.stabilityProgress
+            twoPinkyStability.stabilityProgress,
+            liveStability.stabilityProgress
           );
 
           liveDataRef.current = {
@@ -305,11 +335,15 @@ export function useHandTracking({
             timestamp: now,
           };
 
-          if (!isSpellActiveRef.current && liveEffect.effect === 'none') {
-            if (threeStability.shouldTrigger) {
-              onTriggerRef.current?.('maganghub', recognition.handInfo.palmCenter);
-            } else if (twoPinkyStability.shouldTrigger) {
-              onTriggerRef.current?.('dafa_intro', twoPinkyRecognition.palmCenter);
+          if (!isSpellActiveRef.current) {
+            if (liveEffect.effect !== 'none' && liveStability.shouldTrigger) {
+              onLiveEffectTriggerRef.current?.(liveEffect.effect, liveEffect.origin);
+            } else if (liveEffect.effect === 'none') {
+              if (threeStability.shouldTrigger) {
+                onTriggerRef.current?.('maganghub', recognition.handInfo.palmCenter);
+              } else if (twoPinkyStability.shouldTrigger) {
+                onTriggerRef.current?.('dafa_intro', twoPinkyRecognition.palmCenter);
+              }
             }
           }
 

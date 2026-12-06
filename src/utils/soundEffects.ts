@@ -1,3 +1,5 @@
+import monkeyAudioUrl from '../assets/suara monyet.mp3';
+
 /**
  * Procedural Web Audio API synthesizer for anime magic & energy sound effects.
  * 100% self-contained, zero external audio assets required.
@@ -6,6 +8,7 @@ class MagicSoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
   private activeUtterance: SpeechSynthesisUtterance | null = null;
+  private monkeyAudio: HTMLAudioElement | null = null;
 
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
@@ -254,40 +257,27 @@ class MagicSoundEngine {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    if (this.monkeyAudio) {
+      this.monkeyAudio.pause();
+      this.monkeyAudio.currentTime = 0;
+    }
   }
 
   /**
-   * Playful synthesized monkey chatter ("oo-oo-aa-aa!") using Web Audio API.
+   * Plays the custom monkey MP3 sound effect.
    */
   public playMonkeySound(): void {
-    const ctx = this.getContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    const calls = [
-      { start: 0.0, f1: 380, f2: 640, dur: 0.16 },
-      { start: 0.2, f1: 420, f2: 720, dur: 0.16 },
-      { start: 0.44, f1: 520, f2: 960, dur: 0.2 },
-      { start: 0.68, f1: 560, f2: 1050, dur: 0.24 },
-    ];
-
-    for (const c of calls) {
-      const t = now + c.start;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(c.f1, t);
-      osc.frequency.exponentialRampToValueAtTime(c.f2, t + c.dur * 0.55);
-      osc.frequency.exponentialRampToValueAtTime(c.f1 * 0.85, t + c.dur);
-
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.22, t + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + c.dur);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + c.dur + 0.02);
+    if (!this.enabled || typeof window === 'undefined') return;
+    try {
+      if (!this.monkeyAudio) {
+        this.monkeyAudio = new Audio(monkeyAudioUrl);
+      }
+      this.monkeyAudio.pause();
+      this.monkeyAudio.currentTime = 0;
+      this.monkeyAudio.volume = 0.9;
+      void this.monkeyAudio.play();
+    } catch {
+      // Ignore audio playback errors if blocked by browser policy
     }
   }
 }

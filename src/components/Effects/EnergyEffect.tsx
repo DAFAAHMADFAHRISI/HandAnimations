@@ -19,7 +19,7 @@ export interface ActiveLatchedEffect {
   startTime: number;
 }
 
-export const LATCHED_EFFECT_DURATION_MS = 10000;
+export const LATCHED_EFFECT_DURATION_MS = 7000;
 
 interface EnergyEffectProps {
   liveDataRef: React.MutableRefObject<LiveTrackingRefData>;
@@ -155,33 +155,53 @@ function drawDiscoBackdrop(
   ctx.restore();
 }
 
-function drawRainClouds(ctx: CanvasRenderingContext2D, width: number, timeSec: number) {
+function drawRainClouds(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timeSec: number,
+  alpha = 1
+) {
   ctx.save();
-  const cloudCenters = [
-    { x: width * 0.08, y: 58, r: 66 },
-    { x: width * 0.22, y: 52, r: 78 },
-    { x: width * 0.36, y: 64, r: 82 },
-    { x: width * 0.5, y: 50, r: 86 },
-    { x: width * 0.64, y: 62, r: 80 },
-    { x: width * 0.78, y: 54, r: 76 },
-    { x: width * 0.92, y: 60, r: 68 },
+
+  // Overcast ("mendung") atmospheric darkening across the scene
+  const overcast = ctx.createLinearGradient(0, 0, 0, height);
+  overcast.addColorStop(0, `rgba(15, 23, 42, ${(0.56 * alpha).toFixed(3)})`);
+  overcast.addColorStop(0.55, `rgba(30, 41, 59, ${(0.38 * alpha).toFixed(3)})`);
+  overcast.addColorStop(1, `rgba(15, 23, 42, ${(0.28 * alpha).toFixed(3)})`);
+  ctx.fillStyle = overcast;
+  ctx.fillRect(0, 0, width, height);
+
+  // Single large storm cloud centered at top
+  const drift = Math.sin(timeSec * 0.8) * 8;
+  const cx = width * 0.5 + drift;
+  const cy = 72;
+  const scale = Math.min(width / 520, 1.35);
+
+  const puffs = [
+    { dx: -115, dy: 14, r: 54 },
+    { dx: -60, dy: -6, r: 68 },
+    { dx: 0, dy: -16, r: 78 },
+    { dx: 64, dy: -4, r: 66 },
+    { dx: 118, dy: 14, r: 52 },
   ];
 
-  cloudCenters.forEach((c, idx) => {
-    const drift = Math.sin(timeSec * 0.9 + idx) * 10;
-    const cx = c.x + drift;
-    const cy = c.y;
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  for (const puff of puffs) {
+    const px = cx + puff.dx * scale;
+    const py = cy + puff.dy * scale;
+    const pr = puff.r * scale;
 
-    const grad = ctx.createRadialGradient(cx, cy - 10, c.r * 0.2, cx, cy, c.r * 1.35);
-    grad.addColorStop(0, 'rgba(71, 85, 105, 0.92)');
-    grad.addColorStop(0.6, 'rgba(30, 41, 59, 0.85)');
-    grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    const grad = ctx.createRadialGradient(px, py - pr * 0.25, pr * 0.15, px, py, pr);
+    grad.addColorStop(0, 'rgba(100, 116, 139, 0.95)');
+    grad.addColorStop(0.55, 'rgba(51, 65, 85, 0.92)');
+    grad.addColorStop(1, 'rgba(30, 41, 59, 0)');
 
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(cx, cy, c.r * 1.35, 0, Math.PI * 2);
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
     ctx.fill();
-  });
+  }
 
   ctx.restore();
 }
@@ -413,12 +433,12 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
             drawDiscoBackdrop(ctx, width, height, timeSec);
             engine.spawnDiscoSparkles(width, height, 8);
           } else if (latched.effect === 'rain_cloud') {
-            drawRainClouds(ctx, width, timeSec);
-            engine.spawnRain(width, 14);
+            drawRainClouds(ctx, width, height, timeSec, fadeAlpha);
+            engine.spawnRain(width, 16);
           } else if (latched.effect === 'love_spam') {
             const hx = (1 - latched.origin.x) * width;
             const hy = latched.origin.y * height;
-            engine.spawnHearts(hx, hy, 10);
+            engine.spawnHearts(hx, hy, 14);
           } else if (latched.effect === 'monkey_face') {
             drawMonkeyFace(ctx, width, height, timeSec, fadeAlpha);
           }

@@ -68,7 +68,7 @@ export class ParticleSystemEngine {
   private hearts: HeartParticle[] = [];
   private raindrops: RainDrop[] = [];
   private readonly maxParticles = 160;
-  private readonly maxHearts = 220;
+  private readonly maxHearts = 280;
   private readonly maxRaindrops = 260;
 
   private pickColor(): string {
@@ -82,41 +82,43 @@ export class ParticleSystemEngine {
     this.raindrops = [];
   }
 
-  public spawnHearts(x: number, y: number, count = 10): void {
+  public spawnHearts(x: number, y: number, count = 14): void {
     for (let i = 0; i < count; i++) {
       if (this.hearts.length >= this.maxHearts) {
         this.hearts.shift();
       }
       const angle = Math.random() * Math.PI * 2;
-      const speed = 90 + Math.random() * 260;
+      const speed = 100 + Math.random() * 290;
       this.hearts.push({
-        x: x + (Math.random() - 0.5) * 20,
-        y: y + (Math.random() - 0.5) * 20,
+        x: x + (Math.random() - 0.5) * 26,
+        y: y + (Math.random() - 0.5) * 26,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 80,
-        size: 10 + Math.random() * 22,
+        vy: Math.sin(angle) * speed - 90,
+        size: 18 + Math.random() * 34,
         rotation: (Math.random() - 0.5) * 0.8,
         vr: (Math.random() - 0.5) * 2.8,
         alpha: 1,
         life: 0,
-        maxLife: 1.0 + Math.random() * 0.8,
+        maxLife: 1.1 + Math.random() * 0.85,
         color: LOVE_PALETTE[Math.floor(Math.random() * LOVE_PALETTE.length)],
       });
     }
   }
 
-  public spawnRain(width: number, count = 14): void {
+  public spawnRain(width: number, count = 16): void {
+    const cloudSpan = Math.min(width * 0.56, 460);
+    const leftEdge = width * 0.5 - cloudSpan * 0.5;
     for (let i = 0; i < count; i++) {
       if (this.raindrops.length >= this.maxRaindrops) {
         this.raindrops.shift();
       }
       this.raindrops.push({
-        x: Math.random() * (width + 120) - 60,
-        y: 65 + Math.random() * 55,
-        vx: -55 - Math.random() * 35,
-        vy: 640 + Math.random() * 320,
+        x: leftEdge + Math.random() * cloudSpan,
+        y: 88 + Math.random() * 30,
+        vx: -35 - Math.random() * 25,
+        vy: 660 + Math.random() * 320,
         length: 18 + Math.random() * 24,
-        alpha: 0.55 + Math.random() * 0.45,
+        alpha: 0.6 + Math.random() * 0.4,
       });
     }
   }

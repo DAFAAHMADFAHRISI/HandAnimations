@@ -3,6 +3,7 @@ import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import {
   GestureStabilityDetector,
   recognizeLiveEffect,
+  recognizeSpellGesture,
   recognizeThreeFingerGesture,
   recognizeTwoPinkyGesture,
   type FingerStates,
@@ -11,6 +12,7 @@ import {
   type LiveEffectRecognition,
   type LiveEffectType,
   type Point3D,
+  type SpellRecognitionResult,
   type SpellType,
   type ThreeFingerRecognitionResult,
   type TwoPinkyRecognitionResult,
@@ -22,6 +24,7 @@ export interface LiveTrackingRefData {
   handedness: HandednessLabel;
   recognition: ThreeFingerRecognitionResult;
   twoPinkyRecognition: TwoPinkyRecognitionResult;
+  matchedSpell: SpellRecognitionResult | null;
   liveEffect: LiveEffectRecognition;
   stabilityProgress: number;
   timestamp: number;
@@ -55,21 +58,14 @@ export function useHandTracking({
   const rafIdRef = useRef<number | null>(null);
   const lastVideoTimeRef = useRef<number>(-1);
 
-  const threeFingerDetectorRef = useRef(
+  const spellDetectorRef = useRef(
     new GestureStabilityDetector({
-      holdDurationMs: 360,
+      holdDurationMs: 420,
       cooldownMs: 1800,
       gracePeriodMs: 160,
     })
   );
-
-  const twoPinkyDetectorRef = useRef(
-    new GestureStabilityDetector({
-      holdDurationMs: 360,
-      cooldownMs: 1800,
-      gracePeriodMs: 160,
-    })
-  );
+  const lastSpellTypeRef = useRef<SpellType | null>(null);
 
   const liveEffectDetectorRef = useRef(
     new GestureStabilityDetector({
@@ -87,6 +83,7 @@ export function useHandTracking({
     handedness: 'Unknown',
     recognition: recognizeThreeFingerGesture(null),
     twoPinkyRecognition: recognizeTwoPinkyGesture([]),
+    matchedSpell: null,
     liveEffect: { effect: 'none', origin: { x: 0.5, y: 0.5, z: 0 } },
     stabilityProgress: 0,
     timestamp: 0,
@@ -185,14 +182,17 @@ export function useHandTracking({
     }
 
     lastVideoTimeRef.current = -1;
-    threeFingerDetectorRef.current.reset();
-    twoPinkyDetectorRef.current.reset();
+    spellDetectorRef.current.reset();
+    lastSpellTypeRef.current = null;
+    liveEffectDetectorRef.current.reset();
+    lastLiveEffectKindRef.current = 'none';
     liveDataRef.current = {
       landmarks: null,
       allLandmarks: [],
       handedness: 'Unknown',
       recognition: recognizeThreeFingerGesture(null),
       twoPinkyRecognition: recognizeTwoPinkyGesture([]),
+      matchedSpell: null,
       liveEffect: { effect: 'none', origin: { x: 0.5, y: 0.5, z: 0 } },
       stabilityProgress: 0,
       timestamp: 0,
@@ -206,8 +206,8 @@ export function useHandTracking({
   }, []);
 
   const resetGestureDetector = useCallback(() => {
-    threeFingerDetectorRef.current.reset();
-    twoPinkyDetectorRef.current.reset();
+    spellDetectorRef.current.reset();
+    lastSpellTypeRef.current = null;
     liveEffectDetectorRef.current.reset();
     lastLiveEffectKindRef.current = 'none';
   }, []);
@@ -291,6 +291,10 @@ export function useHandTracking({
           const liveEffect = isSpellActiveRef.current
             ? { effect: 'none' as const, origin: { x: 0.5, y: 0.5, z: 0 } }
             : recognizeLiveEffect(allLandmarks, handednessList);
+          const matchedSpell =
+            !isSpellActiveRef.current && liveEffect.effect === 'none'
+              ? recognizeSpellGesture(allLandmarks, handednessList)
+              : null;
 
           if (
             liveEffect.effect !== 'none' &&
@@ -300,27 +304,23 @@ export function useHandTracking({
           }
           lastLiveEffectKindRef.current = liveEffect.effect;
 
+          if (matchedSpell !== null && matchedSpell.spellType !== lastSpellTypeRef.current) {
+            spellDetectorRef.current.reset();
+          }
+          lastSpellTypeRef.current = matchedSpell?.spellType ?? null;
+
           const liveStability = liveEffectDetectorRef.current.update(
             !isSpellActiveRef.current && liveEffect.effect !== 'none',
             now
           );
 
-          const threeStability = threeFingerDetectorRef.current.update(
-            !isSpellActiveRef.current &&
-              liveEffect.effect === 'none' &&
-              recognition.isThreeFingerGesture,
-            now
-          );
-          const twoPinkyStability = twoPinkyDetectorRef.current.update(
-            !isSpellActiveRef.current &&
-              liveEffect.effect === 'none' &&
-              twoPinkyRecognition.isTwoPinkyGesture,
+          const spellStability = spellDetectorRef.current.update(
+            !isSpellActiveRef.current && liveEffect.effect === 'none' && matchedSpell !== null,
             now
           );
 
           const stabilityProgress = Math.max(
-            threeStability.stabilityProgress,
-            twoPinkyStability.stabilityProgress,
+            spellStability.stabilityProgress,
             liveStability.stabilityProgress
           );
 
@@ -330,6 +330,7 @@ export function useHandTracking({
             handedness: rawHandedness,
             recognition,
             twoPinkyRecognition,
+            matchedSpell,
             liveEffect,
             stabilityProgress,
             timestamp: now,
@@ -338,23 +339,15 @@ export function useHandTracking({
           if (!isSpellActiveRef.current) {
             if (liveEffect.effect !== 'none' && liveStability.shouldTrigger) {
               onLiveEffectTriggerRef.current?.(liveEffect.effect, liveEffect.origin);
-            } else if (liveEffect.effect === 'none') {
-              if (threeStability.shouldTrigger) {
-                onTriggerRef.current?.('maganghub', recognition.handInfo.palmCenter);
-              } else if (twoPinkyStability.shouldTrigger) {
-                onTriggerRef.current?.('dafa_intro', twoPinkyRecognition.palmCenter);
-              }
+            } else if (liveEffect.effect === 'none' && matchedSpell && spellStability.shouldTrigger) {
+              onTriggerRef.current?.(matchedSpell.spellType, matchedSpell.palmCenter);
             }
           }
 
           let nextStatus: GesturePhaseStatus = 'waiting';
           if (isSpellActiveRef.current) {
             nextStatus = 'magic_activated';
-          } else if (
-            liveEffect.effect !== 'none' ||
-            recognition.isThreeFingerGesture ||
-            twoPinkyRecognition.isTwoPinkyGesture
-          ) {
+          } else if (liveEffect.effect !== 'none' || matchedSpell !== null) {
             nextStatus = 'gesture_recognized';
           } else if (recognition.handInfo.detected) {
             nextStatus = 'hand_detected';

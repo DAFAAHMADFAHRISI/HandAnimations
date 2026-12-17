@@ -214,7 +214,20 @@ class MagicSoundEngine {
     }
     try {
       const synth = window.speechSynthesis;
-      synth.cancel();
+
+      if (this.activeUtterance) {
+        this.activeUtterance.onend = null;
+        this.activeUtterance.onerror = null;
+        this.activeUtterance = null;
+      }
+
+      const wasBusy = synth.speaking || synth.pending;
+      if (wasBusy) {
+        synth.cancel();
+      }
+      if (synth.paused) {
+        synth.resume();
+      }
 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'id-ID';
@@ -226,7 +239,9 @@ class MagicSoundEngine {
       const handleFinish = () => {
         if (finished) return;
         finished = true;
-        this.activeUtterance = null;
+        if (this.activeUtterance === utterance) {
+          this.activeUtterance = null;
+        }
         onEnd?.();
       };
 
@@ -240,7 +255,22 @@ class MagicSoundEngine {
       }
 
       this.activeUtterance = utterance;
-      synth.speak(utterance);
+
+      const startSpeaking = () => {
+        // Skip if superseded or stopped before deferred start
+        if (this.activeUtterance !== utterance) return;
+        if (synth.paused) {
+          synth.resume();
+        }
+        synth.speak(utterance);
+      };
+
+      // Defer slightly when cancel() just ran so Chromium doesn't drop the new utterance
+      if (wasBusy) {
+        window.setTimeout(startSpeaking, 50);
+      } else {
+        startSpeaking();
+      }
       return true;
     } catch {
       this.activeUtterance = null;

@@ -22,7 +22,7 @@ const STATUS_META: Record<
   },
   hand_detected: {
     label: 'Hand Detected',
-    sub: 'Tunjukkan 3 jari (telunjuk, tengah, manis)',
+    sub: 'Tunjukkan jari password untuk mengaktifkan animasi',
     colorClass: 'border-blue-400/50 bg-blue-950/60 text-blue-200',
     icon: <Hand className="h-4 w-4 text-blue-300" />,
   },

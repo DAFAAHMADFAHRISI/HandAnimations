@@ -36,7 +36,9 @@ export type GesturePhaseStatus =
   | 'gesture_recognized'
   | 'magic_activated';
 
-export type SpellType = 'maganghub' | 'dafa_intro';
+import type { SpellType } from './spellRegistry';
+
+export type { SpellType };
 
 export type LiveEffectType = 'none' | 'rain_cloud' | 'love_spam' | 'disco' | 'monkey_face';
 
@@ -49,6 +51,24 @@ export interface TwoPinkyRecognitionResult {
   isTwoPinkyGesture: boolean;
   confidence: number;
   palmCenter: Point3D;
+}
+
+export type SingleHandPose =
+  | 'thumb_up'
+  | 'thumb_down'
+  | 'index_only'
+  | 'peace'
+  | 'pistol'
+  | 'three_magic'
+  | 'ily'
+  | 'four'
+  | 'five'
+  | 'other';
+
+export interface SpellRecognitionResult {
+  spellType: SpellType;
+  palmCenter: Point3D;
+  confidence: number;
 }
 
 const WRIST = 0;
@@ -386,6 +406,176 @@ export function recognizeTwoPinkyGesture(
   };
 }
 
+function detectThumbDirection(
+  landmarks: Point3D[],
+  info: HandDetectionInfo,
+  states: FingerStates
+): 'up' | 'down' | null {
+  if (!info.detected || states.index || states.middle || states.ring || states.pinky) {
+    return null;
+  }
+
+  const thumbTip = landmarks[THUMB_TIP];
+  const thumbMcp = landmarks[THUMB_MCP];
+  const wrist = landmarks[WRIST];
+  const pinkyMcp = landmarks[PINKY_MCP];
+
+  const thumbOut = distance2D(thumbTip, pinkyMcp) > info.handScale * 0.72;
+  if (!thumbOut) return null;
+
+  // +y is downward in normalized camera coordinates
+  if (
+    thumbTip.y > thumbMcp.y + info.handScale * 0.25 &&
+    thumbTip.y > wrist.y + info.handScale * 0.05
+  ) {
+    return 'down';
+  }
+  if (
+    thumbTip.y < thumbMcp.y - info.handScale * 0.25 &&
+    thumbTip.y < wrist.y - info.handScale * 0.05
+  ) {
+    return 'up';
+  }
+  return null;
+}
+
+/**
+ * Classifies a single hand's landmarks into one of the canonical mutually-exclusive poses.
+ */
+export function classifySingleHandPose(
+  landmarks: Point3D[] | null | undefined,
+  handedness: HandednessLabel = 'Unknown'
+): { pose: SingleHandPose; handInfo: HandDetectionInfo } {
+  const handInfo = detectHand(landmarks);
+  if (!handInfo.detected || !landmarks) {
+    return { pose: 'other', handInfo };
+  }
+
+  const states = detectFingerStates(landmarks, handedness);
+  const thumbDir = detectThumbDirection(landmarks, handInfo, states);
+  if (thumbDir === 'up') return { pose: 'thumb_up', handInfo };
+  if (thumbDir === 'down') return { pose: 'thumb_down', handInfo };
+
+  if (!handInfo.facingCamera) {
+    return { pose: 'other', handInfo };
+  }
+
+  const { thumb: t, index: i, middle: m, ring: r, pinky: p } = states;
+
+  if (!t && i && !m && !r && !p) return { pose: 'index_only', handInfo };
+  if (!t && i && m && !r && !p) return { pose: 'peace', handInfo };
+  if (t && i && !m && !r && !p) {
+    const spreadDist = distance2D(landmarks[THUMB_TIP], landmarks[INDEX_TIP]);
+    // Keep wide separation from single-hand finger-heart pinch (< 0.45 * handScale)
+    if (spreadDist > handInfo.handScale * 0.7) {
+      return { pose: 'pistol', handInfo };
+    }
+    return { pose: 'other', handInfo };
+  }
+  if ((!t && i && m && r && !p) || (t && i && m && !r && !p)) {
+    return { pose: 'three_magic', handInfo };
+  }
+  if (t && i && !m && !r && p) return { pose: 'ily', handInfo };
+  if (!t && i && m && r && p) return { pose: 'four', handInfo };
+  if (t && i && m && r && p) return { pose: 'five', handInfo };
+
+  return { pose: 'other', handInfo };
+}
+
+const TWO_HAND_POSE_TO_SPELL: Readonly<Record<string, SpellType>> = {
+  'index_only+index_only': 'tri_riski',
+  'thumb_up+thumb_up': 'firda',
+  'peace+peace': 'holifatus',
+  'pistol+pistol': 'sofiatul',
+  'five+index_only': 'faiz',
+  'three_magic+three_magic': 'neny',
+  'four+four': 'jaka',
+  'five+five': 'rohimatul',
+  'index_only+thumb_up': 'abdulloh',
+  'peace+thumb_up': 'agung',
+  'index_only+peace': 'dandy',
+  'five+four': 'sirojuddin',
+};
+
+const ONE_HAND_POSE_TO_SPELL: Readonly<Record<Exclude<SingleHandPose, 'other'>, SpellType>> = {
+  three_magic: 'maganghub',
+  index_only: 'haikal',
+  thumb_up: 'fadillah',
+  thumb_down: 'agiel',
+  peace: 'windi',
+  pistol: 'rizqiya',
+  ily: 'kun_fadhilah',
+  four: 'lailatul',
+  five: 'fatmawati',
+};
+
+/**
+ * Evaluates all detected hands against the Jari Password spell table.
+ * Two-hand spells are prioritized over single-hand spells to prevent collisions.
+ */
+export function recognizeSpellGesture(
+  handsLandmarks: Point3D[][],
+  handednessList: HandednessLabel[] = []
+): SpellRecognitionResult | null {
+  if (!handsLandmarks || handsLandmarks.length === 0) return null;
+
+  const twoPinky = recognizeTwoPinkyGesture(handsLandmarks, handednessList);
+  const classified = handsLandmarks.map((lm, idx) =>
+    classifySingleHandPose(lm, handednessList[idx] ?? 'Unknown')
+  );
+
+  // 1. Two-hand passwords (2 Kelingking or 2-hand pose combinations)
+  if (handsLandmarks.length >= 2) {
+    if (twoPinky.isTwoPinkyGesture && twoPinky.confidence >= 1.0) {
+      return {
+        spellType: 'dafa_intro',
+        palmCenter: twoPinky.palmCenter,
+        confidence: twoPinky.confidence,
+      };
+    }
+
+    const first = classified[0];
+    const second = classified[1];
+    if (first.pose !== 'other' && second.pose !== 'other') {
+      const pairKey = [first.pose, second.pose].sort().join('+');
+      const matchedTwoHand = TWO_HAND_POSE_TO_SPELL[pairKey];
+      if (matchedTwoHand) {
+        return {
+          spellType: matchedTwoHand,
+          palmCenter: {
+            x: (first.handInfo.palmCenter.x + second.handInfo.palmCenter.x) / 2,
+            y: (first.handInfo.palmCenter.y + second.handInfo.palmCenter.y) / 2,
+            z: (first.handInfo.palmCenter.z + second.handInfo.palmCenter.z) / 2,
+          },
+          confidence: 1.0,
+        };
+      }
+    }
+  }
+
+  // 2. Single-hand passwords (including 1-hand 2-finger pinky fallback for Dafa)
+  if (twoPinky.isTwoPinkyGesture) {
+    return {
+      spellType: 'dafa_intro',
+      palmCenter: twoPinky.palmCenter,
+      confidence: twoPinky.confidence,
+    };
+  }
+
+  for (const item of classified) {
+    if (item.pose !== 'other') {
+      const matchedSingle = ONE_HAND_POSE_TO_SPELL[item.pose];
+      return {
+        spellType: matchedSingle,
+        palmCenter: item.handInfo.palmCenter,
+        confidence: 1.0,
+      };
+    }
+  }
+
+  return null;
+}
+
 /**
  * Detects 2 thumbs pointing downward (other 4 fingers folded on both hands).
  */
@@ -399,24 +589,8 @@ export function recognizeTwoThumbsDown(
     const lm = handsLandmarks[i];
     const info = detectHand(lm);
     if (!info.detected) return false;
-
     const states = detectFingerStates(lm, handednessList[i] ?? 'Unknown');
-    if (states.index || states.middle || states.ring || states.pinky) {
-      return false;
-    }
-
-    const thumbTip = lm[THUMB_TIP];
-    const thumbMcp = lm[THUMB_MCP];
-    const wrist = lm[WRIST];
-    const pinkyMcp = lm[PINKY_MCP];
-
-    const thumbOut = distance2D(thumbTip, pinkyMcp) > info.handScale * 0.72;
-    // +y is downward in normalized camera coordinates
-    const pointingDown =
-      thumbTip.y > thumbMcp.y + info.handScale * 0.25 &&
-      thumbTip.y > wrist.y + info.handScale * 0.05;
-
-    if (!thumbOut || !pointingDown) return false;
+    if (detectThumbDirection(lm, info, states) !== 'down') return false;
   }
 
   return true;

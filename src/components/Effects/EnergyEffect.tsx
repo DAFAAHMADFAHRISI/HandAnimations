@@ -9,6 +9,7 @@ import {
   type SpellPhase,
 } from '../../utils/animationUtils';
 import type { LiveEffectType, Point3D, SpellType } from '../../utils/gestureDetection';
+import { SPELL_BY_ID } from '../../utils/spellRegistry';
 import { drawHandLandmarksOverlay } from '../Gesture/HandTracker';
 import { drawMagicCircle } from './MagicCircle';
 import { ParticleSystemEngine } from './ParticleSystem';
@@ -311,6 +312,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
 
     let rafId = 0;
     let lastFrameTime = performance.now();
+    let lastStartTime: number | null = null;
     let lastPhase: SpellPhase = 'idle';
     let lastTextState: 'hidden' | 'reveal' | 'fading' = 'hidden';
     let explosionTriggered = false;
@@ -352,15 +354,28 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
 
       const startTime = spellStartTimeRef.current;
       const fadeStart = fadeStartTimeRef.current;
-      const fadeElapsed = fadeStart !== null ? now - fadeStart : -1;
+
+      // Reset per-cast trigger flags whenever a new spell starts or spell is cleared externally
+      if (startTime !== lastStartTime) {
+        lastStartTime = startTime;
+        explosionTriggered = false;
+        chargingAudioTriggered = false;
+        chordAudioTriggered = false;
+        if (startTime === null) {
+          lastPhase = 'idle';
+        }
+      }
+
+      const fadeElapsed = fadeStart !== null ? Math.max(0, now - fadeStart) : -1;
       const spell =
         startTime !== null
-          ? evaluateSpellTimeline(now - startTime, fadeElapsed)
+          ? evaluateSpellTimeline(Math.max(0, now - startTime), fadeElapsed)
           : evaluateSpellTimeline(-1);
 
       if (startTime !== null && !spell.active) {
         spellStartTimeRef.current = null;
         fadeStartTimeRef.current = null;
+        lastStartTime = null;
         isSpellActiveRef.current = false;
         explosionTriggered = false;
         chargingAudioTriggered = false;
@@ -404,13 +419,20 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
       const originX = (1 - activePalm.x) * width;
       const originY = activePalm.y * height;
 
-      // Subtle fingertip sparks when 3-finger gesture is active
-      if (tracking.landmarks && tracking.landmarks.length >= 21) {
-        if (tracking.recognition.isThreeFingerGesture || spell.active) {
-          const tips = [8, 12, 16];
+      // Subtle fingertip sparks when a password gesture or spell is active
+      if (tracking.matchedSpell !== null || spell.active) {
+        const handsForSparks =
+          tracking.allLandmarks.length > 0
+            ? tracking.allLandmarks
+            : tracking.landmarks
+            ? [tracking.landmarks]
+            : [];
+        const tips = [4, 8, 12, 16, 20];
+        for (const lmList of handsForSparks) {
+          if (!lmList || lmList.length < 21) continue;
           for (const tipIdx of tips) {
-            const lm = tracking.landmarks[tipIdx];
-            if (Math.random() < 0.25) {
+            const lm = lmList[tipIdx];
+            if (Math.random() < 0.18) {
               engine.spawnFingertipSparks((1 - lm.x) * width, lm.y * height, 1);
             }
           }
@@ -626,9 +648,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
                     '0 0 14px rgba(34, 211, 238, 0.9), 0 0 32px rgba(168, 85, 247, 0.75)',
                 }}
               >
-                {activeSpellType === 'dafa_intro'
-                  ? 'Halo Perkenalkan saya'
-                  : 'Halo saya anak magangHub Batch 3'}
+                {SPELL_BY_ID[activeSpellType].headline}
               </h1>
 
               <div className="mt-4 flex items-center justify-center gap-3">
@@ -639,9 +659,7 @@ export const EnergyEffect: React.FC<EnergyEffectProps> = ({
                     filter: 'drop-shadow(0 0 12px rgba(34, 211, 238, 0.8))',
                   }}
                 >
-                  {activeSpellType === 'dafa_intro'
-                    ? 'Dafa Ahmad Fahrisi'
-                    : 'ATR/BPN Kab. Sampang'}
+                  {SPELL_BY_ID[activeSpellType].subline}
                 </p>
                 <span className="h-[2px] w-10 bg-gradient-to-l from-transparent to-purple-400 sm:w-20" />
               </div>

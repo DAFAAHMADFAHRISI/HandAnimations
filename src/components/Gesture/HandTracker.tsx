@@ -22,9 +22,8 @@ export function drawHandLandmarksOverlay(
       : [];
   if (hands.length === 0) return;
 
-  const { recognition, twoPinkyRecognition, stabilityProgress } = tracking;
-  const isGesture =
-    recognition.isThreeFingerGesture || twoPinkyRecognition.isTwoPinkyGesture;
+  const { recognition, matchedSpell, stabilityProgress } = tracking;
+  const isGesture = matchedSpell !== null;
   const boost = Math.max(spellBoost, stabilityProgress);
 
   ctx.save();
@@ -85,10 +84,8 @@ export function drawHandLandmarksOverlay(
   }
 
   // Stability charging ring around target palm when gesture is held
-  if (isGesture && stabilityProgress > 0.02) {
-    const center = twoPinkyRecognition.isTwoPinkyGesture
-      ? twoPinkyRecognition.palmCenter
-      : recognition.handInfo.palmCenter;
+  if (isGesture && matchedSpell && stabilityProgress > 0.02) {
+    const center = matchedSpell.palmCenter;
     const px = (1 - center.x) * width;
     const py = center.y * height;
     const ringRadius = Math.max(36, recognition.handInfo.handScale * width * 0.45);
